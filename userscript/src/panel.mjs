@@ -266,6 +266,8 @@ export function createSettingsPanel({
     restoreButton.addEventListener('click', () => {
       show(restoreButton, false);
       show(confirm, true);
+      // The row grew the panel; a chip in a bottom corner would push its foot off-screen.
+      position();
     });
 
     return row;
@@ -338,6 +340,8 @@ export function createSettingsPanel({
       button.setAttribute('aria-selected', key === name ? 'true' : 'false');
       button.setAttribute('tabindex', key === name ? '0' : '-1');
     }
+    // The panes differ in height; the first call runs before placement and is a no-op for it.
+    position();
   }
 
   async function submit() {

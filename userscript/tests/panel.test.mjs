@@ -313,3 +313,20 @@ test('placed again once on the page, a chip in the bottom corner gets a panel wh
     uninstallFakeDocument();
   }
 });
+
+test('opening a backup\'s confirm row places the grown panel again', () => {
+  installFakeDocument();
+  installFakeWindow({ width: 1280, height: 800 });
+  try {
+    const anchor = anchorAt({ left: 1280 - EDGE_INSET_PX - 120, top: 760 });
+    const panel = createSettingsPanel({ anchor, side: 'right', backups: [{ id: 'b1', at: 1, listCount: 1 }] });
+    panel.element.offsetHeight = 300;
+    panel.reposition();
+    panel.element.offsetHeight = 380;
+    find(panel.element, 'restore').dispatch('click');
+    assert.equal(Number.parseInt(panel.element.style.top, 10), 800 - EDGE_INSET_PX - 380);
+  } finally {
+    uninstallFakeWindow();
+    uninstallFakeDocument();
+  }
+});
