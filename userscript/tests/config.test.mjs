@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_ENDPOINT, loadConfig, saveConfig, applyConfig, isAllowedEndpoint,
-  describeStoredKey, INSECURE_ENDPOINT_MESSAGE } from '../src/config.mjs';
+import {
+  DEFAULT_ENDPOINT, loadConfig, saveConfig, applyConfig, isAllowedEndpoint, describeStoredKey, INSECURE_ENDPOINT_MESSAGE
+} from '../src/storage/config.mjs';
 
 /** A fake GM.* backed by a Map, so config.mjs can be exercised in node. */
 function installFakeGM() {

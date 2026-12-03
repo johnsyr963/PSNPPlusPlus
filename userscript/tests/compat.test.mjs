@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { checkPsnpPlusCompat, readPsnpPlusVersion, describeIncompatibility, SCRIPT_STATE_KEY }
-  from '../src/compat.mjs';
-import { LISTS_KEY, readLists } from '../src/lists-bridge.mjs';
-import { runSyncCycle } from '../src/sync-cycle.mjs';
-import { emptyDoc } from '../src/doc.mjs';
+import { checkPsnpPlusCompat, readPsnpPlusVersion, describeIncompatibility } from '../src/sync/compat.mjs';
+import { SCRIPT_STATE_KEY } from '../src/constants/storage-keys.mjs';
+import { LISTS_KEY } from '../src/constants/storage-keys.mjs';
+import { readLists } from '../src/storage/lists-bridge.mjs';
+import { runSyncCycle } from '../src/sync/sync-cycle.mjs';
+import { emptyDoc } from '../src/sync/doc.mjs';
 import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow,
   installFakeGM, uninstallFakeGM, fakeStorage } from './fake-dom.mjs';
-import { saveConfig, DEFAULT_ENDPOINT } from '../src/config.mjs';
-import { start, recordPsnpPlusVersion, createIndicatorPainter } from '../src/main.mjs';
+import { saveConfig, DEFAULT_ENDPOINT } from '../src/storage/config.mjs';
+import { start } from '../src/main.mjs';
+import { recordPsnpPlusVersion } from '../src/sync/compat.mjs';
+import { createIndicatorPainter } from '../src/ui/chip-text.mjs';
 
 /**
  * PSNP++ - PSNP+ compatibility self-check

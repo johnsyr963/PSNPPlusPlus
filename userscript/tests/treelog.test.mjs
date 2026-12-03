@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { sendTree, sendTreeWithin, createTreeLog } from '../src/treelog.mjs';
+import { sendTree, sendTreeWithin, createTreeLog } from '../src/logging/treelog.mjs';
 
 /**
  * The contract these pin is not "logging works" but "logging cannot hurt".

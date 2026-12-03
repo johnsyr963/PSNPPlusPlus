@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSyncClient } from '../src/sync-client.mjs';
+import { createSyncClient } from '../src/sync/sync-client.mjs';
 
 const okDoc = { version: 1, lists: {} };
 

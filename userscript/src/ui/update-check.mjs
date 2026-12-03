@@ -24,7 +24,8 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-import { gmRequest } from './sync-client.mjs';
+import { gmRequest } from '../sync/sync-client.mjs';
+import { UPDATE_STATE_KEY } from '../constants/storage-keys.mjs';
 
 const THROTTLE_MS = 30 * 60 * 1000;
 
@@ -143,4 +144,30 @@ export async function checkForUpdate({
   }
 
   return result;
+}
+
+// The metadata file is the same tiny file @updateURL points at (see
+// banner.txt / build.mjs) — Tampermonkey already polls it, this just reads it
+// sooner. The install URL is the full script; opening it is what makes
+// Tampermonkey show its own install prompt. Same host as the sync endpoint,
+// so no new @connect directive is needed.
+export const UPDATE_META_URL = 'https://trippixn.com/psnppp.meta.js';
+export const UPDATE_INSTALL_URL = 'https://trippixn.com/psnppp.user.js';
+
+export const loadUpdateState = () => GM.getValue(UPDATE_STATE_KEY, null);
+export const saveUpdateState = state => GM.setValue(UPDATE_STATE_KEY, state);
+
+/**
+ * The version Tampermonkey/Violentmonkey installed this copy as.
+ *
+ * GM_info is a standard GM API but this file already treats every GM
+ * capability as something that might be missing (see the migrateGmStorage
+ * try/catch below) rather than assumed — `typeof` guards the read so a
+ * manager that does not provide it, or provides a malformed one, returns null
+ * instead of throwing out of start(). With no real current version there is
+ * nothing honest to compare a fetched one against, so the caller skips the
+ * check entirely rather than risk offering an update against a guess.
+ */
+export function currentScriptVersion() {
+  return (typeof GM_info !== 'undefined' && GM_info?.script?.version) || null;
 }

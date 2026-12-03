@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ICON_DATA } from '../src/icon-data.mjs';
-import { makeIcon, setIcon, hasIcon } from '../src/icons.mjs';
-import { createIndicator } from '../src/indicator.mjs';
-import { createSettingsPanel, sinceLabel } from '../src/panel.mjs';
+import { ICON_DATA } from '../src/ui/icon-data.mjs';
+import { makeIcon, setIcon, hasIcon } from '../src/ui/icons.mjs';
+import { createIndicator } from '../src/ui/indicator.mjs';
+import { createSettingsPanel } from '../src/ui/panel.mjs';
+import { sinceLabel } from '../src/ui/panel-text.mjs';
 import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow, find, findAll }
   from './fake-dom.mjs';
 

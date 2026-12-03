@@ -2,7 +2,7 @@
  * PSNP++ - Icon Data
  * ==================
  *
- * Inlines assets/icons/*.png into userscript/src/icon-data.mjs as data URLs.
+ * Inlines assets/icons/*.png into userscript/src/ui/icon-data.mjs as data URLs.
  * The userscript is one file served from one URL, so the chip and the panel
  * cannot fetch pictures of their own; the owner's gold icons travel inside it.
  * Run after any icon in assets/icons changes, then commit both.
@@ -34,5 +34,5 @@ export const ICON_DATA = Object.freeze({
 ${lines.join(',\n')}
 });
 `;
-writeFileSync(resolve(root, 'userscript/src/icon-data.mjs'), out);
+writeFileSync(resolve(root, 'userscript/src/ui/icon-data.mjs'), out);
 console.log(`icon-data.mjs: ${names.length} icons, ${Math.round(out.length / 1024)} KB`);

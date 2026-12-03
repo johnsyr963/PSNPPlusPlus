@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toDoc, emptyDoc } from '../src/doc.mjs';
-import { stampChanges, mergeDoc, gcTombstones, TOMBSTONE_TTL_MS } from '../src/merger.mjs';
+import { toDoc, emptyDoc } from '../src/sync/doc.mjs';
+import { stampChanges, mergeDoc, gcTombstones, TOMBSTONE_TTL_MS } from '../src/sync/merger.mjs';
 
 const list = (over = {}) => ({
   id: 'L1', name: 'Wishlist', tags: [], removeStartedGames: false, removeGames: false,

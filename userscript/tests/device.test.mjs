@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { describeDevice, currentDevice } from '../src/device.mjs';
+import { describeDevice, currentDevice } from '../src/logging/device.mjs';
 
 /**
  * The device row is read by a person deciding which of their machines did a

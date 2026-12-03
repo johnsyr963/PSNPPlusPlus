@@ -40,7 +40,7 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-import { LISTS_KEY } from './lists-bridge.mjs';
+import { LISTS_KEY, SCRIPT_STATE_KEY, PSNP_PLUS_VERSION_KEY } from '../constants/storage-keys.mjs';
 import { isRemoteList } from './doc.mjs';
 
 /**
@@ -51,7 +51,6 @@ import { isRemoteList } from './doc.mjs';
  * own version, not a guess of ours. (`GM_info` describes OUR script and says
  * nothing about theirs.)
  */
-export const SCRIPT_STATE_KEY = 'psnpp-scriptstate';
 
 /** A value that can key a document and survive `String()` round trips. */
 const isIdentity = value => typeof value === 'string' || typeof value === 'number';
@@ -253,4 +252,35 @@ export function describeIncompatibility(result) {
     'PSNP++ has paused syncing: nothing was uploaded and nothing on this device was ' +
     'changed, so your lists are untouched. Syncing resumes once PSNP++ understands ' +
     'the new format.';
+}
+
+/**
+ * Note in the console when PSNP+ itself has been updated.
+ *
+ * PSNP+ writes its own version into `psnpp-scriptstate` on every page load, so
+ * this is their report, not our guess (see above). Recording it is what
+ * makes "PSNP+ updated on the day sync started behaving oddly" a fact rather
+ * than a hunch — and the first thing to check when it does.
+ *
+ * Never rejects and never throws: it is called fire-and-forget from inside
+ * sync(), which must never reject, and a GM storage failure here is worth
+ * exactly nothing next to the sync it would otherwise take down. A `null`
+ * version (PSNP+ has not run here yet, or stopped writing it) is not news and
+ * is not recorded — overwriting a known version with "unknown" would lose the
+ * only evidence this keeps.
+ *
+ * Exported so the behaviour is pinned directly, without a browser.
+ */
+export async function recordPsnpPlusVersion(version) {
+  if (typeof version !== 'string' || version === '') return;
+  try {
+    const seen = await GM.getValue(PSNP_PLUS_VERSION_KEY, null);
+    if (seen === version) return;
+    await GM.setValue(PSNP_PLUS_VERSION_KEY, version);
+    if (seen != null) {
+      console.info(`[psnppp] PSNP+ changed version: ${seen} -> ${version}`);
+    }
+  } catch (error) {
+    console.error('[psnppp] could not record the PSNP+ version:', error);
+  }
 }

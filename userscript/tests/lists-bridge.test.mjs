@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LISTS_KEY, readLists, writeLists, readSyncable, writeSyncable, watchLists } from '../src/lists-bridge.mjs';
+import { LISTS_KEY } from '../src/constants/storage-keys.mjs';
+import { readLists, writeLists, readSyncable, writeSyncable, watchLists } from '../src/storage/lists-bridge.mjs';
 
 /** Minimal in-memory stand-in for the Storage interface. */
 const fakeStorage = (initial = {}) => {

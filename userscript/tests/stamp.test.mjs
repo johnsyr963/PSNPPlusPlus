@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toDoc, emptyDoc } from '../src/doc.mjs';
-import { stampChanges } from '../src/merger.mjs';
+import { toDoc, emptyDoc } from '../src/sync/doc.mjs';
+import { stampChanges } from '../src/sync/merger.mjs';
 
 const NOW = 1_000_000;
 const list = (over = {}) => ({

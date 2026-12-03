@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseVersion, isNewer, checkForUpdate } from '../src/update-check.mjs';
+import { parseVersion, isNewer, checkForUpdate } from '../src/ui/update-check.mjs';
 
 const META_URL = 'https://trippixn.com/psnppp.meta.js';
 

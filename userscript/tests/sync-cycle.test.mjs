@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyDoc, toDoc } from '../src/doc.mjs';
-import { stampChanges } from '../src/merger.mjs';
-import { readLists, writeLists, LISTS_KEY } from '../src/lists-bridge.mjs';
-import { runSyncCycle } from '../src/sync-cycle.mjs';
+import { emptyDoc, toDoc } from '../src/sync/doc.mjs';
+import { stampChanges } from '../src/sync/merger.mjs';
+import { readLists, writeLists } from '../src/storage/lists-bridge.mjs';
+import { LISTS_KEY } from '../src/constants/storage-keys.mjs';
+import { runSyncCycle } from '../src/sync/sync-cycle.mjs';
 
 const fakeStorage = (initial = {}) => {
   const data = { ...initial };

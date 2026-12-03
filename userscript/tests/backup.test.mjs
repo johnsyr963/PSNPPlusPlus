@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   saveBackup, saveDailyBackup, listBackups, restoreBackup, easternDay, MAX_BACKUPS
-} from '../src/backup.mjs';
+} from '../src/storage/backup.mjs';
 
 /**
  * A fake GM.* backed by a Map, so backup.mjs can be exercised in node.

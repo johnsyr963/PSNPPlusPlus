@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createIndicator, clampToViewport, isUsablePosition, isDockSide, sideFor, dockedLeft,
-  POSITION_KEY, EDGE_MARGIN, RESIZE_SETTLE_MS } from '../src/indicator.mjs';
-import { EDGE_INSET_PX, DOCK_SNAP_MS } from '../src/theme.mjs';
+import { createIndicator } from '../src/ui/indicator.mjs';
+import {
+  clampToViewport, isUsablePosition, isDockSide, sideFor, dockedLeft, EDGE_MARGIN, RESIZE_SETTLE_MS
+} from '../src/ui/chip-geometry.mjs';
+import { POSITION_KEY } from '../src/constants/storage-keys.mjs';
+import { EDGE_INSET_PX, DOCK_SNAP_MS } from '../src/ui/theme.mjs';
 import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow,
   installFakeGM, uninstallFakeGM, find } from './fake-dom.mjs';
 

@@ -32,6 +32,10 @@
  */
 
 import { DEFAULT_ENDPOINT } from './config.mjs';
+import {
+  KEY_PREFIX as NEW_PREFIX, OLD_KEY_PREFIX as OLD_PREFIX, BACKUP_ID_PREFIX, BACKUP_INDEX_KEY, ENDPOINT_KEY,
+  RETIRED_HISTORY_KEY
+} from '../constants/storage-keys.mjs';
 
 /**
  * The endpoint PSNP++ shipped as its default before the rename.
@@ -44,8 +48,6 @@ import { DEFAULT_ENDPOINT } from './config.mjs';
  */
 export const OLD_DEFAULT_ENDPOINT = 'https://trippixn.com/api/psnp-sync';
 
-const OLD_PREFIX = 'psnpsync.';
-const NEW_PREFIX = 'psnppp.';
 
 /**
  * Suffixes that move by a straight copy.
@@ -57,10 +59,10 @@ const NEW_PREFIX = 'psnppp.';
 const COPIED_SUFFIXES = ['endpoint', 'key', 'base'];
 
 const OLD_BACKUP_PREFIX = `${OLD_PREFIX}backup.`;
-const NEW_BACKUP_PREFIX = `${NEW_PREFIX}backup.`;
+const NEW_BACKUP_PREFIX = BACKUP_ID_PREFIX;
 const OLD_INDEX_KEY = `${OLD_PREFIX}backups`;
-const NEW_INDEX_KEY = `${NEW_PREFIX}backups`;
-const NEW_ENDPOINT_KEY = `${NEW_PREFIX}endpoint`;
+const NEW_INDEX_KEY = BACKUP_INDEX_KEY;
+const NEW_ENDPOINT_KEY = ENDPOINT_KEY;
 
 /**
  * `null` is the "not stored" sentinel throughout.
@@ -178,7 +180,7 @@ const RETIRED_KEYS = [
   // The panel's Log tab, removed 2026-08-10. Sync activity goes to the Discord
   // webhook now (treelog.mjs), and keeping a second copy on the device was the
   // duplication the owner asked to end.
-  `${NEW_PREFIX}history`
+  RETIRED_HISTORY_KEY
 ];
 
 async function reapRetiredKeys() {

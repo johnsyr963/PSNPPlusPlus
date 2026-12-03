@@ -10,9 +10,9 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-import { splitRemote, isRemoteList } from './doc.mjs';
+import { splitRemote, isRemoteList } from '../sync/doc.mjs';
+import { LISTS_KEY } from '../constants/storage-keys.mjs';
 
-export const LISTS_KEY = 'psnpp-lists';
 
 export function readLists(storage) {
   try {

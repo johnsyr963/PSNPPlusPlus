@@ -26,7 +26,7 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-import { gmRequest } from './sync-client.mjs';
+import { gmRequest } from '../sync/sync-client.mjs';
 
 // The emoji set that marks an event as a fault (❌ ⚠️ 🚨 💥) lives server-side
 // in treelog.py, which is what would route them to a separate webhook. It is

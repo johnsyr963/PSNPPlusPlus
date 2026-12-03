@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { countGames, restoreLogRows, outcomeFault, logOutcome, withBackupLog, claimDailyLog,
-  HALT_LOG_KEY } from '../src/main.mjs';
-import { DEFAULT_MAX_ATTEMPTS } from '../src/sync-cycle.mjs';
+import {
+  countGames, restoreLogRows, outcomeFault, logOutcome, withBackupLog, claimDailyLog
+} from '../src/logging/sync-log.mjs';
+import { HALT_LOG_KEY } from '../src/constants/storage-keys.mjs';
+import { DEFAULT_MAX_ATTEMPTS } from '../src/sync/sync-cycle.mjs';
 
 /**
  * The trees that were silent: a cycle that did not sync, and a backup that
@@ -176,9 +178,10 @@ test('an id without a timestamp reads as unknown rather than an invalid date', (
 });
 
 test('the stats row reads the last sync and counts this device\'s lists and games', async () => {
-  const { loadStats, LAST_SYNC_KEY } = await import('../src/main.mjs');
+  const { loadStats } = await import('../src/ui/settings.mjs');
+  const { LAST_SYNC_KEY } = await import('../src/constants/storage-keys.mjs');
   const { fakeStorage } = await import('./fake-dom.mjs');
-  const { writeLists } = await import('../src/lists-bridge.mjs');
+  const { writeLists } = await import('../src/storage/lists-bridge.mjs');
   const storage = fakeStorage();
   writeLists(storage, lists);
   const values = new Map([[LAST_SYNC_KEY, JSON.stringify({ at: 1700000000000, revision: 305 })]]);
@@ -187,7 +190,7 @@ test('the stats row reads the last sync and counts this device\'s lists and game
 });
 
 test('stats that cannot be read are dashes, never a failure', async () => {
-  const { loadStats } = await import('../src/main.mjs');
+  const { loadStats } = await import('../src/ui/settings.mjs');
   const { fakeStorage } = await import('./fake-dom.mjs');
   const stats = await loadStats(fakeStorage(), async () => { throw new Error('GM broke'); });
   assert.deepEqual(stats, { syncedAt: null, revision: null, lists: 0, games: 0 });

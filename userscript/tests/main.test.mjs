@@ -1,13 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { saveBackup, listBackups, MAX_BACKUPS } from '../src/backup.mjs';
-import { writeLists, readLists, LISTS_KEY } from '../src/lists-bridge.mjs';
-import { loadConfig, saveConfig } from '../src/config.mjs';
-import { openSettings, loadBase, handleSyncNowClick, describeSyncResult, describeDelta,
-  createIndicatorPainter, decorateDetail, currentScriptVersion } from '../src/main.mjs';
-import { emptyDoc, toDoc } from '../src/doc.mjs';
-import { stampChanges } from '../src/merger.mjs';
-import { describeFailure, createSettingsPanel } from '../src/panel.mjs';
+import { saveBackup, listBackups, MAX_BACKUPS } from '../src/storage/backup.mjs';
+import { writeLists, readLists } from '../src/storage/lists-bridge.mjs';
+import { LISTS_KEY } from '../src/constants/storage-keys.mjs';
+import { loadConfig, saveConfig } from '../src/storage/config.mjs';
+import { openSettings, handleSyncNowClick } from '../src/ui/settings.mjs';
+import { loadBase } from '../src/storage/base.mjs';
+import { describeSyncResult, describeDelta, createIndicatorPainter, decorateDetail } from '../src/ui/chip-text.mjs';
+import { currentScriptVersion } from '../src/ui/update-check.mjs';
+import { emptyDoc, toDoc } from '../src/sync/doc.mjs';
+import { stampChanges } from '../src/sync/merger.mjs';
+import { describeFailure } from '../src/ui/panel-text.mjs';
+import { createSettingsPanel } from '../src/ui/panel.mjs';
 import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow,
   installFakeGM, uninstallFakeGM, fakeStorage, find, findAll, isVisible } from './fake-dom.mjs';
 
@@ -1007,7 +1011,7 @@ test('a failing settings or progress sync does not repaint a good lists sync as 
   // Both convenience paths run AFTER the chip has been painted from the lists
   // result and both reach the network. Before this was guarded, a blip in
   // either turned a successful sync into "Offline" for the user.
-  const { createIndicatorPainter } = await import('../src/main.mjs');
+  const { createIndicatorPainter } = await import('../src/ui/chip-text.mjs');
   const painted = [];
   const paint = createIndicatorPainter((state, detail) => painted.push(state));
 
@@ -1040,7 +1044,7 @@ const collect = () => {
 };
 
 test('a quiet-but-changed cycle reports only the summary', async () => {
-  const { logCycle } = await import('../src/main.mjs');
+  const { logCycle } = await import('../src/logging/sync-log.mjs');
   const { trees, log } = collect();
   logCycle(log, { revision: 9, delta: ZERO_D, localDelta: ZERO_D });
   assert.deepEqual(trees.map(t => t.title), ['Sync Completed']);
@@ -1049,7 +1053,7 @@ test('a quiet-but-changed cycle reports only the summary', async () => {
 });
 
 test('added and removed games are named, one row each, with their list', async () => {
-  const { logCycle } = await import('../src/main.mjs');
+  const { logCycle } = await import('../src/logging/sync-log.mjs');
   const { trees, log } = collect();
   logCycle(log, {
     revision: 10,
@@ -1069,7 +1073,7 @@ test('added and removed games are named, one row each, with their list', async (
 });
 
 test('a big sync still tells the truth about scale when the names are capped', async () => {
-  const { logCycle } = await import('../src/main.mjs');
+  const { logCycle } = await import('../src/logging/sync-log.mjs');
   const { trees, log } = collect();
   logCycle(log, {
     revision: 11,
@@ -1088,7 +1092,7 @@ test('a big sync still tells the truth about scale when the names are capped', a
 test('logCycle never throws on a malformed delta', async () => {
   // It runs after a cycle that already wrote. Anything it throws would repaint
   // a successful sync as Offline.
-  const { logCycle } = await import('../src/main.mjs');
+  const { logCycle } = await import('../src/logging/sync-log.mjs');
   const { log } = collect();
   logCycle(log, { revision: 1, delta: undefined });
   logCycle(log, {});
@@ -1098,7 +1102,8 @@ test('adding a game locally is logged even though the cycle wrote nothing locall
   // The bug this replaced: the gate was `result.changed`, which is only true
   // when something arrives FROM another device. Your own add is pushed up and
   // writes nothing locally, so the most obvious event there is logged nothing.
-  const { logCycle, deltaIsEmpty } = await import('../src/main.mjs');
+  const { logCycle } = await import('../src/logging/sync-log.mjs');
+  const { deltaIsEmpty } = await import('../src/ui/chip-text.mjs');
   const { trees, log } = collect();
   const localDelta = {
     ...ZERO_D, gamesAdded: 1, addedGames: [{ title: 'Bloodborne', list: 'Backlog' }]
@@ -1116,7 +1121,7 @@ test('adding a game locally is logged even though the cycle wrote nothing locall
 });
 
 test('what arrived from another device is reported separately from what you did', async () => {
-  const { logCycle } = await import('../src/main.mjs');
+  const { logCycle } = await import('../src/logging/sync-log.mjs');
   const { trees, log } = collect();
   logCycle(log, {
     revision: 13,
@@ -1130,7 +1135,7 @@ test('what arrived from another device is reported separately from what you did'
 });
 
 test('a cycle is logged when YOU changed something, not only when something arrived', async () => {
-  const { shouldLogCycle } = await import('../src/main.mjs');
+  const { shouldLogCycle } = await import('../src/logging/sync-log.mjs');
   const localAdd = { ...ZERO_D, gamesAdded: 1, addedGames: [{ title: 'X', list: 'L' }] };
 
   // The bug: a pure local add pushes, writes nothing locally, changed === false.

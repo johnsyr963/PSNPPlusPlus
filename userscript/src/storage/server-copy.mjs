@@ -12,14 +12,14 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-import { fromDoc } from './doc.mjs';
-import { LISTS_KEY, readSyncable, writeSyncable } from './lists-bridge.mjs';
+import { fromDoc } from '../sync/doc.mjs';
+import { readSyncable, writeSyncable } from './lists-bridge.mjs';
+import { LISTS_KEY, UNREADABLE_KEY } from '../constants/storage-keys.mjs';
 
 /** The id the Backups tab's server row restores under. */
 export const SERVER_COPY_ID = 'server';
 
 /** Where unreadable list bytes are kept before the server copy replaces them. */
-export const UNREADABLE_KEY = 'psnppp.unreadableLists';
 
 /** Does the raw value parse to an array, so a backup can hold what it reads as? */
 function parsesToArray(raw) {

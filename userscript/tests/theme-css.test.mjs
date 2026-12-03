@@ -18,7 +18,7 @@ import { readFileSync } from 'node:fs';
  * inside the test, where a failure is reported as that test failing.
  */
 
-const SOURCE = new URL('../src/theme.mjs', import.meta.url);
+const SOURCE = new URL('../src/ui/theme.mjs', import.meta.url);
 const OPENER = 'export const CSS = `';
 
 test('the CSS literal is not closed early by a stray backtick', () => {
@@ -42,7 +42,7 @@ test('the CSS literal is not closed early by a stray backtick', () => {
 
 test('the stylesheet exports as one non-trivial string covering every surface', async () => {
   // Dynamic, and inside the test, for the reason in the file note above.
-  const { CSS } = await import('../src/theme.mjs');
+  const { CSS } = await import('../src/ui/theme.mjs');
   assert.equal(typeof CSS, 'string');
   assert.ok(CSS.length > 2000, 'a truncated sheet is a broken sheet');
   for (const marker of ['psnppp-indicator', 'psnppp-panel', 'psnppp-rail', 'psnppp-label']) {

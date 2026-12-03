@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toDoc, fromDoc, splitRemote, isRemoteList, emptyDoc, DOC_VERSION } from '../src/doc.mjs';
+import { toDoc, fromDoc, splitRemote, isRemoteList, emptyDoc, DOC_VERSION } from '../src/sync/doc.mjs';
 
 const list = (over = {}) => ({
   id: 'L1', name: 'Wishlist', tags: [], removeStartedGames: false, removeGames: false,

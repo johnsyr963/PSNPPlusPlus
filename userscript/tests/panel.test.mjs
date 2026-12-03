@@ -11,8 +11,8 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createSettingsPanel } from '../src/panel.mjs';
-import { EDGE_INSET_PX, PANEL_WIDTH_PX, CHIP_FALLBACK_SIZE } from '../src/theme.mjs';
+import { createSettingsPanel } from '../src/ui/panel.mjs';
+import { EDGE_INSET_PX, PANEL_WIDTH_PX, CHIP_FALLBACK_SIZE } from '../src/ui/theme.mjs';
 import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow, find, findAll }
   from './fake-dom.mjs';
 

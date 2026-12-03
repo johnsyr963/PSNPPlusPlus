@@ -15,6 +15,8 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
+import { SCRIPT_STATE_KEY } from '../constants/storage-keys.mjs';
+
 const clone = value => JSON.parse(JSON.stringify(value));
 
 /**
@@ -118,7 +120,6 @@ export function applyAdoptions(localDoc, adoptions) {
  * a path that has already done the work that matters; failing the sync over it
  * would be absurd.
  */
-export const SCRIPT_STATE_KEY = 'psnpp-scriptstate';
 export const ACTIVE_LIST_FIELD = 'lastActiveGameList';
 
 export function repointActiveList(storage, adoptions) {

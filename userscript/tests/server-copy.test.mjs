@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { restoreServerCopy, UNREADABLE_KEY } from '../src/server-copy.mjs';
-import { writeLists, readLists, LISTS_KEY } from '../src/lists-bridge.mjs';
-import { toDoc } from '../src/doc.mjs';
+import { restoreServerCopy } from '../src/storage/server-copy.mjs';
+import { UNREADABLE_KEY } from '../src/constants/storage-keys.mjs';
+import { writeLists, readLists } from '../src/storage/lists-bridge.mjs';
+import { LISTS_KEY } from '../src/constants/storage-keys.mjs';
+import { toDoc } from '../src/sync/doc.mjs';
 import { fakeStorage } from './fake-dom.mjs';
 
 const list = (id, name, games = []) => ({

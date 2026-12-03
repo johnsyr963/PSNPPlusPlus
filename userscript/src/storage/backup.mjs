@@ -14,7 +14,8 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-const INDEX_KEY = 'psnppp.backups';
+import { BACKUP_INDEX_KEY as INDEX_KEY, BACKUP_ID_PREFIX } from '../constants/storage-keys.mjs';
+
 /**
  * How many pre-merge snapshots to keep, newest first, oldest evicted.
  *
@@ -73,7 +74,7 @@ function trim(index) {
  */
 export async function saveBackup(lists, now = Date.now(), { protect = null } = {}) {
   const index = await GM.getValue(INDEX_KEY, []);
-  const id = `psnppp.backup.${now}`;
+  const id = `${BACKUP_ID_PREFIX}${now}`;
   await GM.setValue(id, JSON.stringify(lists));
 
   // Clearing the previous flag is not optional: it is only ever set for the

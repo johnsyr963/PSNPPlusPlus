@@ -10,8 +10,7 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-const ENDPOINT_KEY = 'psnppp.endpoint';
-const SECRET_KEY = 'psnppp.key';
+import { ENDPOINT_KEY, SECRET_KEY } from '../constants/storage-keys.mjs';
 
 // FORKING? CHANGE THIS. It is the author's server, and a build that keeps it
 // points every one of your users at a host they have no key for and you do not

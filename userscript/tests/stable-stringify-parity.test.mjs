@@ -52,8 +52,8 @@ function extractFunction(relativePath, name) {
   return new Function(`${text}; return ${name};`)();
 }
 
-const fromMerger = extractFunction('src/merger.mjs', 'stableStringify');
-const fromCycle = extractFunction('src/sync-cycle.mjs', 'stableStringify');
+const fromMerger = extractFunction('src/sync/merger.mjs', 'stableStringify');
+const fromCycle = extractFunction('src/sync/sync-cycle.mjs', 'stableStringify');
 
 const FIXTURES = [
   null, undefined, 0, -0, 1.5, '', 'text', true, false,

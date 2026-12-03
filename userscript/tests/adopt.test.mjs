@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { toDoc } from '../src/doc.mjs';
-import { planAdoptions, applyAdoptions } from '../src/adopt.mjs';
+import { toDoc } from '../src/sync/doc.mjs';
+import { planAdoptions, applyAdoptions } from '../src/sync/adopt.mjs';
 
 const list = (id, name, games = []) => ({
   id, name, tags: [], removeStartedGames: false, removeGames: false,
@@ -101,7 +101,8 @@ test('applyAdoptions preserves the document version field', () => {
  * the button silently never renders. Observed live on 2026-08-09.
  */
 
-import { repointActiveList, SCRIPT_STATE_KEY, ACTIVE_LIST_FIELD } from '../src/adopt.mjs';
+import { repointActiveList, ACTIVE_LIST_FIELD } from '../src/sync/adopt.mjs';
+import { SCRIPT_STATE_KEY } from '../src/constants/storage-keys.mjs';
 
 const stateStorage = initial => {
   const store = { ...initial };
@@ -144,7 +145,7 @@ test('no adoptions, no bookmark, or unreadable state all no-op instead of throwi
   }, [{ localId: 'a', remoteId: 'b' }]), false, 'a courtesy repair must never fail a sync');
 });
 
-import { reconcileActiveList } from '../src/adopt.mjs';
+import { reconcileActiveList } from '../src/sync/adopt.mjs';
 
 test('a write of ours that deletes the bookmarked list moves the bookmark on', () => {
   // The "buttons keep disappearing" mechanism: another device deletes the list,

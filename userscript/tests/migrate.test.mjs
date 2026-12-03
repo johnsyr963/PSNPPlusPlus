@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { migrateGmStorage, OLD_DEFAULT_ENDPOINT } from '../src/migrate.mjs';
-import { DEFAULT_ENDPOINT, loadConfig } from '../src/config.mjs';
-import { listBackups, restoreBackup, saveBackup, MAX_BACKUPS } from '../src/backup.mjs';
-import { loadBase, start } from '../src/main.mjs';
+import { migrateGmStorage, OLD_DEFAULT_ENDPOINT } from '../src/storage/migrate.mjs';
+import { DEFAULT_ENDPOINT, loadConfig } from '../src/storage/config.mjs';
+import { listBackups, restoreBackup, saveBackup, MAX_BACKUPS } from '../src/storage/backup.mjs';
+import { loadBase } from '../src/storage/base.mjs';
+import { start } from '../src/main.mjs';
 
 /**
  * A fake GM.* backed by a Map.
