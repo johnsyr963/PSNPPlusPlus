@@ -174,3 +174,21 @@ test('an id without a timestamp reads as unknown rather than an invalid date', (
   assert.deepEqual(rows[1], ['Taken', 'unknown']);
   assert.deepEqual(rows[2], ['Lists', 0]);
 });
+
+test('the stats row reads the last sync and counts this device\'s lists and games', async () => {
+  const { loadStats, LAST_SYNC_KEY } = await import('../src/main.mjs');
+  const { fakeStorage } = await import('./fake-dom.mjs');
+  const { writeLists } = await import('../src/lists-bridge.mjs');
+  const storage = fakeStorage();
+  writeLists(storage, lists);
+  const values = new Map([[LAST_SYNC_KEY, JSON.stringify({ at: 1700000000000, revision: 305 })]]);
+  const stats = await loadStats(storage, async (key, fallback) => values.get(key) ?? fallback);
+  assert.deepEqual(stats, { syncedAt: 1700000000000, revision: 305, lists: lists.length, games: countGames(lists) });
+});
+
+test('stats that cannot be read are dashes, never a failure', async () => {
+  const { loadStats } = await import('../src/main.mjs');
+  const { fakeStorage } = await import('./fake-dom.mjs');
+  const stats = await loadStats(fakeStorage(), async () => { throw new Error('GM broke'); });
+  assert.deepEqual(stats, { syncedAt: null, revision: null, lists: 0, games: 0 });
+});

@@ -11,6 +11,7 @@
  * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
+import { makeIcon, setIcon } from './icons.mjs';
 import { installStyles, INDICATOR_ID, CHIP_FALLBACK_SIZE, EDGE_INSET_PX, DOCK_SNAP_MS }
   from './theme.mjs';
 
@@ -41,31 +42,34 @@ import { installStyles, INDICATOR_ID, CHIP_FALLBACK_SIZE, EDGE_INSET_PX, DOCK_SN
  * the only reason to spend a flourish. Settled and in-flight states never pop.
  */
 const STATES = {
-  idle:         { label: 'Sync',         tier: 'locked',   action: 'sync',   pops: false },
-  syncing:      { label: 'Syncing',      tier: 'silver',   action: 'sync',   pops: false },
-  synced:       { label: 'Synced',       tier: 'locked',   action: 'sync',   pops: false },
-  reload:       { label: 'Reload page',  tier: 'platinum', action: 'reload', pops: true },
-  offline:      { label: 'Offline',      tier: 'fault',    action: 'sync',   pops: true },
-  conflict:     { label: 'Conflict',     tier: 'fault',    action: 'sync',   pops: true },
-  unconfigured: { label: 'Set up sync',  tier: 'bronze',   action: 'sync',   pops: true },
+  idle:         { label: 'Sync',         tier: 'locked',   action: 'sync',   pops: false, icon: 'syncing' },
+  syncing:      { label: 'Syncing',      tier: 'silver',   action: 'sync',   pops: false, icon: 'syncing' },
+  synced:       { label: 'Synced',       tier: 'locked',   action: 'sync',   pops: false, icon: 'synced' },
+  reload:       { label: 'Reload page',  tier: 'platinum', action: 'reload', pops: true,  icon: 'reload' },
+  offline:      { label: 'Offline',      tier: 'fault',    action: 'sync',   pops: true,  icon: 'offline' },
+  conflict:     { label: 'Conflict',     tier: 'fault',    action: 'sync',   pops: true,  icon: 'conflict' },
+  unconfigured: { label: 'Set up sync',  tier: 'bronze',   action: 'sync',   pops: true,  icon: 'key' },
+  // This device's lists are gone or unreadable, so the cycle refused to run
+  // (sync-cycle.mjs). Its own state so the chip shows the halt, not a conflict.
+  halted:       { label: 'Sync halted',  tier: 'fault',    action: 'sync',   pops: true,  icon: 'halted' },
   // A userscript cannot silently self-install — that would be a security hole
   // — so this is an offer, not an update. The click opens the install page in
   // a NEW tab (see onUpdate below); it deliberately does not navigate the
   // current psnprofiles.com tab away.
-  update:       { label: 'Update ready', tier: 'gold',     action: 'update', pops: true },
+  update:       { label: 'Update ready', tier: 'gold',     action: 'update', pops: true,  icon: 'update' },
   // PSNP+ saves its lists in a shape this build does not understand, so the
   // sync cycle never runs at all (see compat.mjs). `sync` stays the action: the
   // check re-runs at the top of every cycle, so a click is the way back the
   // moment PSNP++ is updated — and a click that cannot make things worse is the
   // right thing to leave under a chip that has just refused to touch anything.
-  incompatible: { label: 'Sync paused',  tier: 'fault',    action: 'sync',   pops: true },
+  incompatible: { label: 'Sync paused',  tier: 'fault',    action: 'sync',   pops: true,  icon: 'incompatible' },
   // A localStorage write threw — almost always a full quota (see
   // storage-guard.mjs). The page is now showing a change that is NOT in storage,
   // and storage is what the sync cycle reads, so this is the one state that says
   // the data itself is untrustworthy rather than reporting on data we trust.
   // `sync` stays the action: a cycle re-reads storage and re-reports, which is
   // the only useful thing a click can do about a quota this script cannot free.
-  storage:      { label: 'Save failed',  tier: 'fault',    action: 'sync',   pops: true }
+  storage:      { label: 'Save failed',  tier: 'fault',    action: 'sync',   pops: true,  icon: 'warning' }
 };
 
 const CLICK_HINT = {
@@ -229,6 +233,10 @@ export function createIndicator({
   rail.className = 'psnppp-rail';
   rail.setAttribute('aria-hidden', 'true');
   element.appendChild(rail);
+
+  // The owner's gold icon for the state, before the word (2026-12-03).
+  const icon = makeIcon(document, STATES.idle.icon);
+  element.appendChild(icon);
 
   const label = document.createElement('span');
   label.className = 'psnppp-label';
@@ -630,6 +638,9 @@ export function createIndicator({
     paintClasses(pop);
 
     label.textContent = style.label;
+    setIcon(icon, style.icon);
+    // Turns while a sync is in flight; theme.mjs stills it under reduced motion.
+    icon.className = style === STATES.syncing ? 'psnppp-ic psnppp-spin' : 'psnppp-ic';
     const hint = CLICK_HINT[style.action] ?? CLICK_HINT.sync;
     const title = text
       ? `PSNP++ — ${text}\n${hint[0].toUpperCase()}${hint.slice(1)}`

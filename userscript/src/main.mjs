@@ -232,6 +232,7 @@ export async function openSettings({ chip = null } = {}) {
     // backup index also skipped loadConfig, so the form rendered the DEFAULT
     // endpoint over the user's real one — and saving would have committed it.
     const [backups, config, loadError] = await loadPanelData();
+    const stats = await loadStats(window.localStorage, (key, fallback) => GM.getValue(key, fallback));
 
     await new Promise(resolve => {
       let settled = false;
@@ -259,6 +260,7 @@ export async function openSettings({ chip = null } = {}) {
         backups,
         // Only with a key: without one there is no server to read from.
         serverCopy: Boolean(config.key),
+        stats,
         onSave: async ({ endpoint, key }) => {
           try {
             return await applyConfig({ endpoint, key });
@@ -444,14 +446,14 @@ export function describeSyncResult(result) {
   }
   if (result.status === 'corrupt' && result.reason === 'missing') {
     return {
-      state: 'conflict',
+      state: 'halted',
       detail: 'This device has no saved lists any more (cleared?) — nothing was synced. ' +
         'Right-click, open Backups and restore the Server copy.'
     };
   }
   if (result.status === 'corrupt') {
     return {
-      state: 'conflict',
+      state: 'halted',
       detail: 'Your PSNP+ list data looks unreadable — nothing was synced. ' +
         'Right-click to restore a backup.'
     };
@@ -728,6 +730,36 @@ export function logOutcome(log, result) {
   }
 }
 
+/** GM key holding this device's last good sync: {at, revision}, for the stats row. */
+export const LAST_SYNC_KEY = 'psnppp.lastSync';
+
+/**
+ * The Sync tab's stats row for this device: {syncedAt, revision, lists, games}.
+ *
+ * Read locally only, so opening the panel never waits on the network. Never
+ * throws: a part that cannot be read becomes a dash, and the panel still opens.
+ */
+export async function loadStats(storage, getValue) {
+  let last = {};
+  try {
+    last = JSON.parse(await getValue(LAST_SYNC_KEY, 'null')) ?? {};
+  } catch (error) {
+    console.error('[psnppp] could not read the last sync time:', error);
+  }
+  let lists = [];
+  try {
+    lists = readSyncable(storage).syncable;
+  } catch (error) {
+    console.error('[psnppp] could not count the lists:', error);
+  }
+  return {
+    syncedAt: Number.isFinite(last.at) ? last.at : null,
+    revision: Number.isFinite(last.revision) ? last.revision : null,
+    lists: lists.length,
+    games: countGames(lists)
+  };
+}
+
 /** GM key holding the last halt logged on this device and its Eastern day. */
 export const HALT_LOG_KEY = 'psnppp.haltLogged';
 
@@ -986,6 +1018,11 @@ export async function start() {
       });
       const { state, detail } = describeSyncResult(result);
       paint(state, decorateDetail(detail, config.endpoint));
+      if (result.status === 'synced') {
+        // For the panel's stats row. A failed write only costs that row a stale time.
+        GM.setValue(LAST_SYNC_KEY, JSON.stringify({ at: Date.now(), revision: result.revision }))
+          .catch(error => console.error('[psnppp] could not note the sync time:', error));
+      }
       // A clean cycle clears the latch, so the NEXT occurrence of the same
       // fault is reported rather than suppressed for the life of the page. A
       // cycle that did not sync is a fault of its own, deduped the same way as

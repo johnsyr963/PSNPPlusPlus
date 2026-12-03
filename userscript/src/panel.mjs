@@ -28,12 +28,13 @@
  */
 
 import { describeStoredKey } from './config.mjs';
+import { makeIcon } from './icons.mjs';
 import { clampAxis } from './indicator.mjs';
 import { PANEL_ID, PANEL_WIDTH_PX, EDGE_INSET_PX, CHIP_FALLBACK_SIZE } from './theme.mjs';
 
 const TABS = [
-  { name: 'sync', label: 'Sync' },
-  { name: 'backups', label: 'Backups' }
+  { name: 'sync', label: 'Sync', icon: 'sync-tab' },
+  { name: 'backups', label: 'Backups', icon: 'backups-tab' }
 ];
 
 /**
@@ -65,6 +66,19 @@ const stamp = at => {
 
 const countOf = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
+/**
+ * How long ago `at` was, in the stats row's few characters: now, 5m, 3h, 2d.
+ * A missing stamp is a dash; a clock that runs behind the stamp reads "now".
+ */
+export function sinceLabel(at, now = Date.now()) {
+  if (at == null || !Number.isFinite(Number(at))) return '—';
+  const minutes = Math.floor(Math.max(0, now - Number(at)) / 60_000);
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
+}
+
 export function createSettingsPanel({
   doc = globalThis.document,
   anchor = null,
@@ -78,6 +92,11 @@ export function createSettingsPanel({
   // Lead the Backups tab with a row that restores the server's lists, the way
   // back when this device's own are gone (2026-12-03). Only when a key is set.
   serverCopy = false,
+  // The Sync tab's stats row: {syncedAt, revision, lists, games} for this
+  // device, or null to leave the row out (2026-12-03).
+  stats = null,
+  // Injected so the stats row's "5m ago" is testable.
+  now = Date.now(),
   // Refusing defaults, not permissive ones. An unwired panel must not report a
   // saved credential or a completed restore.
   onSave = async () => ({ ok: false, message: 'Settings are not wired up.' }),
@@ -103,6 +122,14 @@ export function createSettingsPanel({
   const show = (node, visible) => {
     node.hidden = !visible;
     node.style.display = visible ? '' : 'none';
+  };
+
+  // Icon first, then the words in their own span: setting textContent on the
+  // node itself would put the words BEFORE an icon appended after them.
+  const withIcon = (node, icon, text) => {
+    node.appendChild(makeIcon(doc, icon));
+    node.appendChild(make('span', null, text));
+    return node;
   };
 
   const element = make('div');
@@ -137,8 +164,8 @@ export function createSettingsPanel({
   const tabButtons = new Map();
   const panes = new Map();
 
-  for (const { name, label } of TABS) {
-    const button = tag(make('button', 'psnppp-tab', label), `tab-${name}`);
+  for (const { name, label, icon } of TABS) {
+    const button = tag(withIcon(make('button', 'psnppp-tab'), icon, label), `tab-${name}`);
     button.setAttribute('type', 'button');
     button.setAttribute('role', 'tab');
     button.addEventListener('click', () => selectTab(name));
@@ -148,6 +175,24 @@ export function createSettingsPanel({
   element.appendChild(tabBar);
 
   const syncPane = tag(make('div', 'psnppp-pane'), 'pane-sync');
+
+  if (stats) {
+    const row = tag(make('div', 'psnppp-stats'), 'stats');
+    const cells = [
+      ['last-sync', sinceLabel(stats.syncedAt, now), 'Synced'],
+      ['revision', stats.revision == null ? '—' : String(stats.revision), 'Revision'],
+      ['lists', String(Number(stats.lists) || 0), 'Lists'],
+      ['games', String(Number(stats.games) || 0), 'Games']
+    ];
+    for (const [icon, value, caption] of cells) {
+      const cell = tag(make('div', 'psnppp-stat'), 'stat');
+      cell.appendChild(makeIcon(doc, icon));
+      cell.appendChild(tag(make('b', null, value), 'stat-value'));
+      cell.appendChild(make('span', null, caption));
+      row.appendChild(cell);
+    }
+    syncPane.appendChild(row);
+  }
 
   const endpointField = make('div', 'psnppp-field');
   const endpointLabel = make('label', 'psnppp-fieldlabel', 'Endpoint');
@@ -189,7 +234,7 @@ export function createSettingsPanel({
   cancelButton.addEventListener('click', () => close());
   syncActions.appendChild(cancelButton);
 
-  const saveButton = tag(make('button', 'psnppp-btn psnppp-btn-key', 'Save'), 'save');
+  const saveButton = tag(withIcon(make('button', 'psnppp-btn psnppp-btn-key'), 'save', 'Save'), 'save');
   saveButton.setAttribute('type', 'button');
   // `.catch`, not `void`: submit's tail (showMessage, close, and through it the
   // caller's onClose) is outside its own try, and a throw there would discard a
@@ -211,7 +256,8 @@ export function createSettingsPanel({
   }
   if (backups.length === 0) {
     backupsPane.appendChild(tag(
-      make('div', 'psnppp-empty', 'No backups yet. One is taken each day, and before any merge that would remove something.'),
+      withIcon(make('div', 'psnppp-empty'), 'empty',
+        'No backups yet. One is taken each day, and before any merge that would remove something.'),
       'backups-empty'
     ));
   } else {
@@ -225,18 +271,19 @@ export function createSettingsPanel({
   panes.set('backups', backupsPane);
 
   function backupRow(entry) {
-    const row = tag(make('div', 'psnppp-row'), 'backup-row');
+    const row = tag(make('div', entry?.server ? 'psnppp-row psnppp-row-server' : 'psnppp-row'), 'backup-row');
+    row.appendChild(makeIcon(doc, entry?.server ? 'server-copy' : 'daily-backup', 'psnppp-ic psnppp-rowic'));
 
     const main = make('div', 'psnppp-rowmain', entry?.server ? 'Server copy' : stamp(entry?.at));
     main.appendChild(tag(
       make('span', 'psnppp-rowmeta', entry?.server
-        ? 'the lists on your sync server'
+        ? 'on your sync server'
         : countOf(Number(entry?.listCount) || 0, 'list')),
       'backup-count'
     ));
     row.appendChild(main);
 
-    const restoreButton = tag(make('button', 'psnppp-btn', 'Restore'), 'restore');
+    const restoreButton = tag(withIcon(make('button', 'psnppp-btn'), 'restore', 'Restore'), 'restore');
     restoreButton.setAttribute('type', 'button');
     row.appendChild(restoreButton);
 
