@@ -52,6 +52,7 @@ const approximateBytes = value => {
   try {
     return String(value ?? '').length;
   } catch {
+    // The size is only decoration in a message; 0 beats a second failure inside the reporter.
     return 0;
   }
 };

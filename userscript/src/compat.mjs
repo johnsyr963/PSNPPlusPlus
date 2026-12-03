@@ -66,6 +66,7 @@ function readRaw(storage, key) {
     const raw = storage?.getItem?.(key);
     return typeof raw === 'string' ? raw : null;
   } catch {
+    // A hostile or disabled storage reads as 'no value'; the cycle's own corrupt check reports real damage.
     return null;
   }
 }
@@ -87,6 +88,7 @@ export function readPsnpPlusVersion(storage) {
     const version = state.version;
     return typeof version === 'string' && version !== '' ? version : null;
   } catch {
+    // Unparseable script state means no version to report, not an incompatibility.
     return null;
   }
 }

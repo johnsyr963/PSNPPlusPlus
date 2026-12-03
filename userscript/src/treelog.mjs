@@ -68,6 +68,7 @@ export async function sendTree({
     });
     return response?.status >= 200 && response?.status < 300;
   } catch {
+    // Fire and forget: any failure is a dropped log line and the sync never hears of it.
     return false;
   }
 }
@@ -79,6 +80,7 @@ function safeValue(value) {
     if (typeof value === 'number' || typeof value === 'boolean') return String(value);
     return JSON.stringify(value) ?? String(value);
   } catch {
+    // A value that cannot serialise costs one row, not the whole tree.
     return '<unrenderable>';
   }
 }

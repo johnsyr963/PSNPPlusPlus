@@ -54,6 +54,7 @@ export function currentDevice() {
   try {
     return describeDevice(typeof navigator !== 'undefined' ? navigator.userAgent : '');
   } catch {
+    // Logging must work without a navigator, so fall back to a plain label.
     return 'unknown device';
   }
 }

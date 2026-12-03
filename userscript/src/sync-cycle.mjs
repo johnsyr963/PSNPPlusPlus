@@ -239,6 +239,7 @@ function looksCorrupt(raw, syncable, remote) {
   try {
     parsed = JSON.parse(raw);
   } catch {
+    // Bytes that do not parse are the corruption this function exists to detect.
     return true;
   }
   if (!Array.isArray(parsed)) return true;

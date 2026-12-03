@@ -54,6 +54,7 @@ export function isAllowedEndpoint(endpoint) {
   try {
     parsed = new URL(String(endpoint));
   } catch {
+    // Not a URL at all: refused like any other endpoint that is not allowed.
     return false;
   }
   if (parsed.protocol === 'https:') return true;

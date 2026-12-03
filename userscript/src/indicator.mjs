@@ -192,6 +192,7 @@ const readPosition = async () => {
     try {
       return JSON.parse(stored);
     } catch {
+      // A garbled saved position falls back to the default dock.
       return null;
     }
   }

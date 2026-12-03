@@ -139,6 +139,7 @@ export function repointActiveList(storage, adoptions) {
     storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));
     return true;
   } catch {
+    // A storage that will not take the write leaves the bookmark as it was; false means 'not repointed'.
     return false;
   }
 }
@@ -190,6 +191,7 @@ export function reconcileActiveList(storage, idsBefore, idsAfter) {
     storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));
     return { from: current, to: survivor };
   } catch {
+    // An unreadable or unwritable bookmark is left alone; it is not worth failing a cycle over.
     return null;
   }
 }

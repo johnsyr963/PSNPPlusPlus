@@ -53,6 +53,7 @@ export function describeFailure(error, fallback) {
       ? `${fallback}: ${text}`
       : `${fallback}.`;
   } catch {
+    // A hostile error object (a throwing getter) still gets a plain message.
     return `${fallback}.`;
   }
 }

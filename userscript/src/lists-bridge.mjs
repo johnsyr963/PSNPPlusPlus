@@ -77,7 +77,7 @@ export function writeSyncable(storage, syncedLists) {
  */
 export function watchLists(storage, onChange, { intervalMs = 2000, target = globalThis } = {}) {
   let last = storage.getItem(LISTS_KEY);
-  let inCheck = false; // Reentrancy guard: prevent recursive check/onChange calls
+  let inCheck = false;
 
   const check = () => {
     if (inCheck) return;
@@ -108,7 +108,7 @@ export function watchLists(storage, onChange, { intervalMs = 2000, target = glob
 
   const proto = target.Storage?.prototype;
   const originalSetItem = proto?.setItem;
-  let patchedSetItem; // Declare here so stop() can reference it
+  let patchedSetItem;
 
   if (originalSetItem) {
     patchedSetItem = function(key, value) {

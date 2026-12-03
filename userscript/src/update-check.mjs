@@ -107,6 +107,7 @@ export async function checkForUpdate({
   try {
     state = await loadState();
   } catch {
+    // Unreadable throttle state means no throttle; the check just runs.
     state = null;
   }
   // Cache the fetched version, never the verdict. `available` is a comparison

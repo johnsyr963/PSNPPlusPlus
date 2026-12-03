@@ -119,6 +119,7 @@ export const loadBase = async () => {
   try {
     parsed = JSON.parse(raw);
   } catch {
+    // A damaged base reads as empty, the new-device state: the merge rebuilds it from both sides.
     return emptyDoc();
   }
   if (parsed == null || typeof parsed.lists !== 'object' || parsed.lists === null
@@ -818,6 +819,7 @@ export async function start() {
       await GM.setValue(STARTUP_LOG_KEY, Date.now());
       return true;
     } catch {
+      // If the throttle cannot be read or written, skip the line: a missing row beats a repeated one.
       return false;
     }
   }
