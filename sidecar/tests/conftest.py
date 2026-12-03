@@ -1,9 +1,5 @@
-"""Shared fixtures for the PSNP++ sidecar tests.
+"""Shared fixtures for the PSNP++ sidecar tests."""
 
-Developer: Trippixn
-Website:   https://trippixn.com
-Discord:   discord.gg/syria
-"""
 from __future__ import annotations
 
 import pytest

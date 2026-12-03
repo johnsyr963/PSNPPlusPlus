@@ -6,11 +6,8 @@ They must keep passing verbatim across the multi-document rewrite; that is the
 whole point of the file.
 
 The `client` fixture lives in conftest.py.
-
-Developer: Trippixn
-Website:   https://trippixn.com
-Discord:   discord.gg/syria
 """
+
 from __future__ import annotations
 
 from conftest import AUTH, BASE, KEY

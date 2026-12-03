@@ -1,9 +1,5 @@
-"""The daily digest: its schedule, its words, and its counters.
+"""The daily digest: its schedule, its words, and its counters."""
 
-Developer: Trippixn
-Website:   https://trippixn.com
-Discord:   discord.gg/syria
-"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone

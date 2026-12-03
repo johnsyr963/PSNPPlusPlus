@@ -1,11 +1,8 @@
 """What the sidecar logs of its own accord: rejected keys, restores, its start,
 the day's counts, and the log's own circuit. The `client` fixture lives in
 conftest.py.
-
-Developer: Trippixn
-Website:   https://trippixn.com
-Discord:   discord.gg/syria
 """
+
 from __future__ import annotations
 
 import time

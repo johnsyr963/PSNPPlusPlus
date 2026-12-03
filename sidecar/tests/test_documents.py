@@ -1,9 +1,5 @@
-"""Multiple documents, revision history, and restore.
+"""Multiple documents, revision history, and restore."""
 
-Developer: Trippixn
-Website:   https://trippixn.com
-Discord:   discord.gg/syria
-"""
 from __future__ import annotations
 
 import json
