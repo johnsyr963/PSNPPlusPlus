@@ -106,8 +106,6 @@ export function createSettingsPanel({
   element.setAttribute('role', 'dialog');
   element.setAttribute('aria-label', 'PSNP++ settings');
 
-  // --- header --------------------------------------------------------------
-
   const head = make('div', 'psnppp-head');
 
   // Brand: the mark, the wordmark, then the version. The mark is drawn from two
@@ -130,8 +128,6 @@ export function createSettingsPanel({
   head.appendChild(closeButton);
   element.appendChild(head);
 
-  // --- tabs ----------------------------------------------------------------
-
   const tabBar = make('div', 'psnppp-tabs');
   tabBar.setAttribute('role', 'tablist');
   const tabButtons = new Map();
@@ -146,8 +142,6 @@ export function createSettingsPanel({
     tabButtons.set(name, button);
   }
   element.appendChild(tabBar);
-
-  // --- sync pane -----------------------------------------------------------
 
   const syncPane = tag(make('div', 'psnppp-pane'), 'pane-sync');
 
@@ -206,8 +200,6 @@ export function createSettingsPanel({
 
   element.appendChild(syncPane);
   panes.set('sync', syncPane);
-
-  // --- backups pane --------------------------------------------------------
 
   const backupsPane = tag(make('div', 'psnppp-pane'), 'pane-backups');
   if (backups.length === 0) {
@@ -278,13 +270,9 @@ export function createSettingsPanel({
     return row;
   }
 
-  // --- message -------------------------------------------------------------
-
   const message = tag(make('div', 'psnppp-message'), 'message');
   show(message, false);
   element.appendChild(message);
-
-  // --- footer ---------------------------------------------------------------
 
   // Two links, deliberately quiet: they sit below everything actionable and are
   // styled a tier down from the buttons above so they read as provenance rather
@@ -338,8 +326,6 @@ export function createSettingsPanel({
   function clearMessage() {
     showMessage('');
   }
-
-  // --- behaviour -----------------------------------------------------------
 
   let currentTab = null;
 

@@ -277,10 +277,6 @@ export function createIndicator({
 
   };
 
-
-
-  // --- position ------------------------------------------------------------
-
   const viewport = () => ({
     width: globalThis.window?.innerWidth ?? 0,
     height: globalThis.window?.innerHeight ?? 0
@@ -418,8 +414,6 @@ export function createIndicator({
   };
 
   globalThis.window?.addEventListener?.('resize', onResize);
-
-  // --- drag ----------------------------------------------------------------
 
   let drag = null;
   // Read and cleared by the click handler. A drag that ends over the chip fires
@@ -572,8 +566,6 @@ export function createIndicator({
 
   bindDrag(element);
 
-  // --- clicks --------------------------------------------------------------
-
   /**
    * What the chip's primary action does right now.
    *
@@ -602,8 +594,6 @@ export function createIndicator({
     event.preventDefault?.();
     activate();
   });
-
-  // --- state ---------------------------------------------------------------
 
   function setState(state, detail = '') {
     // Both arguments are normalised to strings first, so this function is total
