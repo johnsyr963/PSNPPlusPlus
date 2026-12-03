@@ -170,8 +170,6 @@ test('an anchor near the bottom of the screen still gets a panel that fits', () 
 });
 
 
-
-
 test('the header carries the mark, the wordmark and the version', () => {
   installFakeDocument();
   installFakeWindow();

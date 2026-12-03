@@ -130,8 +130,6 @@ export const loadBase = async () => {
 const saveBase = async doc => GM.setValue(BASE_KEY, JSON.stringify(doc));
 
 
-
-
 async function confirmAdoptions(adoptions) {
   const names = adoptions.map(a => `• ${a.name}`).join('\n');
   return window.confirm(
@@ -720,6 +718,7 @@ export async function start() {
   // `let`, and the handlers below read it rather than close over a value: they
   // only ever run after createIndicator has returned, and the panel needs the
   // chip element to anchor itself to now that the chip can be anywhere.
+  // eslint-disable-next-line prefer-const -- the closure below reads it before createIndicator returns
   let indicator;
   const settings = () => openSettings({ chip: indicator });
 

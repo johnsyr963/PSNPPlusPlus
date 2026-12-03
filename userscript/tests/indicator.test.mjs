@@ -907,18 +907,6 @@ test('a position stored as JSON text by an older build still restores, docked to
 });
 
 
-
-
-
-
-
-
-
-
-
-
-
-
 test('destroy releases the window resize listener', () => {
   // It is installed on `window`, which outlives the chip.
   installFakeDocument();

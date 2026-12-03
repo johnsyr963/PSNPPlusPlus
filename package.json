@@ -9,10 +9,13 @@
   "repository": "github:trippixn963/PSNPPlusPlus",
   "scripts": {
     "test": "node --test 'userscript/tests/*.test.mjs'",
+    "test:sidecar": "cd sidecar && .venv/bin/python -m pytest -q tests",
+    "lint": "eslint userscript scripts --ext .mjs",
     "build": "node userscript/build.mjs",
     "release": "bash scripts/release.sh"
   },
   "devDependencies": {
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "eslint": "^8.57.1"
   }
 }

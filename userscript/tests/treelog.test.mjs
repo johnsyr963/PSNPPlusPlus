@@ -74,7 +74,6 @@ test('createTreeLog never returns a promise and never rejects', async () => {
 });
 
 
-
 test('a trailing slash on the endpoint does not silently 404 every log line', async () => {
   // sync-client strips it, applyConfig only trims, so an endpoint saved with a
   // slash syncs fine. Logging never reports failure, so this would be invisible.
