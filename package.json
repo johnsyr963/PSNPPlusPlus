@@ -15,10 +15,12 @@
     "release": "bash scripts/release.sh",
     "secrets:seal": "bash scripts/secrets.sh seal",
     "secrets:open": "bash scripts/secrets.sh open",
-    "sync:pc": "bash scripts/sync-pc.local.sh"
+    "sync:pc": "bash scripts/sync-pc.local.sh",
+    "format": "prettier --write ."
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
-    "eslint": "^8.57.1"
+    "eslint": "^8.57.1",
+    "prettier": "^3.10.2"
   }
 }

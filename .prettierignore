@@ -1,0 +1,16 @@
+# Build output and release artifacts
+dist/
+node_modules/
+sidecar/.venv/
+
+# Lockfiles, vendored and minified files
+package-lock.json
+*.min.js
+*.min.css
+
+# Generated data tables and binary assets
+userscript/src/ui/icon-data.mjs
+assets/
+
+# Markdown is not auto-formatted
+*.md

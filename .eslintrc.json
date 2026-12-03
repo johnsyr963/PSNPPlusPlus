@@ -47,10 +47,7 @@
             "error",
             "always"
         ],
-        "comma-dangle": [
-            "error",
-            "never"
-        ],
+        "comma-dangle": "off",
         "eol-last": "error",
         "no-trailing-spaces": "error",
         "no-var": "error",
