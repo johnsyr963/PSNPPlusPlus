@@ -6,201 +6,73 @@
 
 **Two-way sync for your [PSNP+](https://psnp-plus.huskycode.dev) game lists, across every device.**
 
-A userscript plus a small sync service you host yourself — the lists you build
-on one machine, on all of them.
+<img src="assets/sync.gif" width="100%" alt="Two devices side by side: a game added on the desktop syncs, the laptop's chip says Reload page, and after the click the game is there too">
+
+PSNP+ keeps its game lists in the browser, so a wishlist built on the desktop
+does not exist on the laptop. PSNP++ syncs them through a small service you
+host yourself, and takes a daily backup before anything is removed.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/divider-short-dark.png"><img src="assets/divider-short-light.png" width="440" alt=""></picture>
 
 <p>
-<img src="https://img.shields.io/badge/JavaScript-201F1D?style=for-the-badge&logo=javascript&logoColor=EDE9E2&labelColor=201F1D" alt="JavaScript"><img src="https://img.shields.io/badge/Tampermonkey-201F1D?style=for-the-badge&logo=tampermonkey&logoColor=EDE9E2&labelColor=201F1D" alt="Tampermonkey"><img src="https://img.shields.io/badge/FastAPI-201F1D?style=for-the-badge&logo=fastapi&logoColor=EDE9E2&labelColor=201F1D" alt="FastAPI"><img src="https://img.shields.io/badge/SQLite-201F1D?style=for-the-badge&logo=sqlite&logoColor=EDE9E2&labelColor=201F1D" alt="SQLite"><img src="https://img.shields.io/badge/MIT-201F1D?style=for-the-badge&labelColor=201F1D" alt="MIT licensed"></p>
+<img src="https://img.shields.io/badge/JavaScript-201F1D?style=for-the-badge&logo=javascript&logoColor=EDE9E2&labelColor=201F1D" alt="JavaScript"><img src="https://img.shields.io/badge/Tampermonkey-userscript-201F1D?style=for-the-badge&logo=tampermonkey&logoColor=EDE9E2&labelColor=201F1D" alt="Tampermonkey userscript"><img src="https://img.shields.io/badge/FastAPI-201F1D?style=for-the-badge&logo=fastapi&logoColor=EDE9E2&labelColor=201F1D" alt="FastAPI"><img src="https://img.shields.io/badge/SQLite-201F1D?style=for-the-badge&logo=sqlite&logoColor=EDE9E2&labelColor=201F1D" alt="SQLite"><img src="https://img.shields.io/badge/MIT-201F1D?style=for-the-badge&labelColor=201F1D" alt="MIT licensed">
+</p>
 
-**[Project page →](https://trippixn.com/psnppp)**
+**[Live →](https://trippixn.com/psnppp)** &nbsp;·&nbsp; **[Install →](https://trippixn.com/psnppp.user.js)**
 
-</div>
+<sub>Needs <a href="https://www.tampermonkey.net">Tampermonkey</a> and <a href="https://psnp-plus.huskycode.dev">PSNP+</a>, and a sync service of your own (<a href="#run-your-own">below</a>).<br>
+Then right-click the chip on any psnprofiles.com page and paste your sync key. It updates itself.</sub>
 
-PSNP+ keeps its game lists in `localStorage`, so a wishlist you build on the desktop simply
-does not exist on the laptop. PSNP++ syncs them through a small service on your own server.
-
-It is a **companion** to PSNP+, not a replacement. Install both, and PSNP+ keeps updating
-itself from HusKyCode as normal.
-
-<div align="center">
-<img src="assets/preview.png" alt="The status chip in each of its states, beside the settings panel showing three daily backups with restore buttons" width="820">
-<br>
-<sub>The status chip in each of its states, and the panel it opens — rendered from the real modules. <a href="#regenerating-the-icon-and-preview">Regenerate</a>.</sub>
-</div>
-
-Everything lives behind one chip in the corner of any psnprofiles.com page. It tells you the
-sync state at a glance, left-click syncs, and right-click opens the panel: your sync key and
-endpoint, and the last three daily backups with a one-click restore.
-
-<div align="center">
-<img src="assets/sync.gif" alt="Two devices side by side: a game added on the desktop syncs, the laptop's chip says Reload page, and after the click the game is there too" width="820">
-<br>
-<sub>The real script on two stand-in pages, syncing through a local copy of the service. Made-up lists.</sub>
 </div>
 
 <div align="center">
-<img src="assets/merge.gif" alt="Both devices add a different game before either has synced; after the sync and a reload each, both lists hold both games" width="820">
-<br>
-<sub>Both devices changed the same list before syncing. Neither edit is lost: each ends up with both games.</sub>
+
+PSNP++ is open source (MIT), built for one setup and shared so you can run your own.
+
+**~7,000 lines JavaScript + Python** · **570+ tests** · no framework
+
 </div>
 
-A backup is one snapshot of **all** your lists, taken once per day before the first merge that
-writes — and always before any merge that would remove something, because that is the case a
-cap must never ration. Restoring rewrites this browser and reloads the page. The server keeps
-its own revision of every push behind that, which is what makes a second device recoverable.
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-play-dark.png"><img src="assets/icon-play-light.png" width="22" align="top" alt=""></picture> &nbsp;See it in action
 
-<div align="center">
-<img src="assets/restore.gif" alt="A wishlist down to two games; right-click the chip, open Backups, restore yesterday's, and after the reload all five games are back" width="420">
-<br>
-<sub>A list lost three games. Right-click the chip, Backups, Restore, and yesterday's five are back.</sub>
-</div>
+**Both devices changed it? Both changes stay.** Every sync is a three-way merge
+against the last version both sides saw, so a game added on the desktop and
+another added on the laptop before either synced end up on both.
 
-> [!IMPORTANT]
-> **No support.** This is published because the code may be useful to read, not because it
-> is a product. Issues and pull requests are not monitored: no bug triage, no feature
-> requests, no help getting it running, and no guarantee it keeps working or stays online.
->
-> It is built for one person's setup and developed entirely to suit that. Breaking changes
-> ship without notice or a migration path. If it is useful to you, **fork it** and run your
-> own copy — that is the intended way to use this repository.
+<img src="assets/merge.gif" width="100%" alt="Both devices add a different game before either has synced; after the sync and a reload each, both lists hold both games">
 
-> [!WARNING]
-> It writes to your saved lists. Read [How it touches PSNP+](#how-it-touches-psnp) and keep
-> your own backups. MIT licensed, which means as-is and with no warranty.
+**A slip is one click to undo.** Right-click the chip, open Backups, and
+restore any of the last three daily snapshots. The service keeps every push
+behind that too.
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-download-dark.png"><img src="assets/icon-download-light.png" width="22" align="top" alt=""></picture> &nbsp;Install
+<div align="center"><img src="assets/restore.gif" width="420" alt="A wishlist down to two games; right-click the chip, open Backups, restore yesterday's, and after the reload all five games are back"></div>
 
-> [!NOTE]
-> This installs from the author's server and syncs against it, which needs a key you will
-> not have. **To actually use PSNP++, [run your own](#running-your-own).**
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-spark-dark.png"><img src="assets/icon-spark-light.png" width="22" align="top" alt=""></picture> &nbsp;Highlights
 
-Paste this into your browser and Tampermonkey will offer to install it:
+- **One chip, every state.** Synced, syncing, offline, reload: the corner chip
+  says it at a glance. Left-click syncs, right-click opens the settings.
+- **Syncs when it matters.** On load, when you come back to the tab, and a few
+  seconds after any edit.
+- **Fails closed.** If PSNP+ changes how it saves lists, syncing stops and the
+  chip says so. Nothing is uploaded and nothing local is touched.
+- **Leaves PSNP+ alone.** It only reads and writes the lists PSNP+ saves in the
+  browser. Nothing of PSNP+ is copied or patched, so its updates just arrive.
+- **Updates itself** through Tampermonkey, and the chip says when one is out.
 
-```text
-https://trippixn.com/psnppp.user.js
-```
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-server-dark.png"><img src="assets/icon-server-light.png" width="22" align="top" alt=""></picture> &nbsp;Run your own
 
-Install from the **URL**, not the file — that is what wires up auto-updates.
+The install above syncs against the author's server, which needs a key you will
+not have. To use PSNP++, run your own copy:
 
-**PSNP+ must be installed and enabled first.** PSNP++ syncs the lists PSNP+ saves; on its
-own it has nothing to sync. Get it from <https://psnp-plus.huskycode.dev>.
-
-Then load any psnprofiles.com page, **right-click the status chip** in the corner, and paste
-your sync key. Repeat on each device.
-
-## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-server-dark.png"><img src="assets/icon-server-light.png" width="22" align="top" alt=""></picture> &nbsp;Running your own
-
-The sync service is a single FastAPI app over SQLite. It holds one document, your lists, with a
-revision history behind it, and checks nothing about it beyond a version number.
-
-**1. Deploy the service.** Put `sidecar/` behind a reverse proxy on a host you control — see
-[the deploy guide](sidecar/deploy/DEPLOY.md).
-
-**2. Repoint the userscript.** Four places, and all four matter:
-
-| What | Where | Why |
-|---|---|---|
-| `DEFAULT_ENDPOINT` | [`userscript/src/config.mjs`](userscript/src/config.mjs) | The build-time default your users sync against |
-| `UPDATE_META_URL` / `UPDATE_INSTALL_URL` | [`userscript/src/main.mjs`](userscript/src/main.mjs) | Where the chip looks for, and sends people to, a new version |
-| `@downloadURL` / `@updateURL` | [`userscript/banner.txt`](userscript/banner.txt) | Where your build publishes, and where installs poll |
-| `@connect` | [`userscript/banner.txt`](userscript/banner.txt) | Tampermonkey blocks requests to hosts not listed here |
-
-> [!CAUTION]
-> Change all of them before building, or your users poll the author's server instead of
-> yours.
-
-**3. Publish.** `cp scripts/deploy.env.example scripts/deploy.env`, fill it in, then
-`npm run release`.
-
-An installed copy can also be pointed anywhere at runtime — right-click the status chip and
-set the endpoint — so you do not have to rebuild just to test against a different host.
-
-## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-link-dark.png"><img src="assets/icon-link-light.png" width="22" align="top" alt=""></picture> &nbsp;How it touches PSNP+
-
-Only through `localStorage` and the page's own `window`, the two things any userscript on the
-page can reach. There is no copy of PSNP+ in this repository and nothing is patched, so
-HusKyCode ships releases and they just arrive.
-
-One dependency on PSNP+'s internals is worth knowing about, because it will eventually break
-when PSNP+ changes:
-
-**The list format.** `compat.mjs` reads the version PSNP+ writes into `psnpp-scriptstate` and
-checks the shape of the saved lists before every cycle. If the shape moves, syncing **halts**
-and the chip says so — nothing is uploaded and nothing local is touched. That is the entire
-point of the check: a format change should freeze your lists, not quietly mangle them on two
-devices at once.
-
-There used to be a second one: an override of `window.confirm` that answered PSNP+'s "Are you
-sure you want to remove X?" for you. It has been **removed.** PSNP+ runs inside Tampermonkey's
-own `userscript.html` realm rather than the page's, so a `confirm` this script replaces is
-never the one PSNP+ calls. Verified live. The dialog stays.
-
-## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-folder-dark.png"><img src="assets/icon-folder-light.png" width="22" align="top" alt=""></picture> &nbsp;Layout
-
-| Path | Contents |
-|---|---|
-| [`userscript/src/`](userscript/src) | PSNP++ itself — `main.mjs` is the entry point |
-| [`userscript/tests/`](userscript/tests) | The userscript suite — `npm test` |
-| [`sidecar/`](sidecar) | The sync service (FastAPI + SQLite), its tests, and the [deploy guide](sidecar/deploy/DEPLOY.md) |
-| [`dist/psnppp.user.js`](dist/psnppp.user.js) | The built script — this is what you install |
-| [`assets/`](assets) | The icon, the preview shot and the recordings above |
-| [`scripts/`](scripts) | Release, icon and preview tooling |
-
-### Regenerating the icon and preview
-
-Playwright drives both generators but is **deliberately not a devDependency** — it would
-pull a browser down on every `npm install`. Install it only when you need it, and the
-preview additionally needs the repo served over HTTP, because a page on `file://` cannot
-import ES modules:
+1. **Deploy** `sidecar/` (FastAPI over SQLite) behind a reverse proxy: see the [deploy guide](sidecar/deploy/DEPLOY.md).
+2. **Repoint** the script: `DEFAULT_ENDPOINT` in [`config.mjs`](userscript/src/config.mjs), the update URLs in [`main.mjs`](userscript/src/main.mjs), and `@downloadURL`, `@updateURL` and `@connect` in [`banner.txt`](userscript/banner.txt).
+3. **Release** with `npm run release`. It runs both test suites, bumps the version and checks what goes live.
 
 ```bash
-npm i -D playwright && npx playwright install chromium
-
-node scripts/make-icon.mjs                      # -> assets/icon-*.png
-
-python3 -m http.server 8777 --bind 127.0.0.1 &  # preview only
-node scripts/preview.mjs assets/preview.png
+npm install && npm test && npm run test:sidecar && npm run lint
 ```
 
-## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-wrench-dark.png"><img src="assets/icon-wrench-light.png" width="22" align="top" alt=""></picture> &nbsp;Working on it
-
-```bash
-npm install
-npm test                                        # userscript suite
-npm run test:sidecar                            # sidecar suite (needs sidecar/.venv)
-npm run lint                                    # eslint
-npm run build                                   # writes dist/
-```
-
-`dist/` is tracked on purpose, because a release publishes exactly those two files. After a build
-that is not a release, `git checkout -- dist/` puts it back.
-
-Releases are one command. It refuses a dirty tree, gates on both suites, bumps the version,
-builds, publishes, then verifies that what the live URL actually serves is byte-identical to
-what it just built:
-
-```bash
-npm run release                        # patch
-npm run release minor
-npm run release -- patch --dry-run     # everything except publishing
-```
-
-The `--` is how npm passes a flag through instead of eating it. The script also reads
-`npm_config_dry_run`, so the form without it is safe too — but write the `--`, because that
-is the only version that works for any other flag.
-
-> [!IMPORTANT]
-> The version bump is why the script exists. Tampermonkey only updates when `@version`
-> increases, and the build reads it from `package.json`. Ship without a bump and every
-> install silently keeps running the old code.
-
-## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-heart-dark.png"><img src="assets/icon-heart-light.png" width="22" align="top" alt=""></picture> &nbsp;Credit
-
-**PSNP+ is by [HusKyCode](https://psnp-plus.huskycode.dev).** This repository contains no part
-of it and modifies none of it; all of that functionality, and the work behind it, is theirs.
-PSNP++ only syncs the lists PSNP+ saves.
+To test against another host without rebuilding, right-click the chip and set the endpoint.
 
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/divider-dark.png"><img src="assets/divider-light.png" width="100%" alt=""></picture>
 
@@ -210,6 +82,7 @@ PSNP++ only syncs the lists PSNP+ saves.
 
 Built by **[Trippixn](https://trippixn.com)** &nbsp;·&nbsp; [discord.gg/syria](https://discord.gg/syria)
 
-<sub>MIT licensed, built for one setup — if it's useful, fork it and run your own. Issues and pull requests are not monitored.</sub>
+<sub>PSNP+ is by <a href="https://psnp-plus.huskycode.dev">HusKyCode</a>; PSNP++ contains no part of it and modifies none of it.<br>
+MIT licensed, as-is. Issues and pull requests are not monitored. The lists in the demos are made up.</sub>
 
 </div>
