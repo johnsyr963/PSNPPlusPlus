@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import app as app_module
+import store
 
 KEY = "test-secret-key"
 AUTH = {"X-Sync-Key": KEY}
@@ -24,9 +25,9 @@ def db_path(tmp_path, monkeypatch):
     path = tmp_path / "state.db"
     monkeypatch.setenv("PSNP_SYNC_KEY", KEY)
     monkeypatch.setenv("PSNP_SYNC_DB", str(path))
-    app_module._schema_ready_paths.discard(str(path))
+    store._schema_ready_paths.discard(str(path))
     yield path
-    app_module._schema_ready_paths.discard(str(path))
+    store._schema_ready_paths.discard(str(path))
 
 
 @pytest.fixture()

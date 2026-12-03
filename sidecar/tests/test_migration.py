@@ -22,7 +22,7 @@ import time
 
 from conftest import AUTH, BASE
 
-import app as app_module
+import store
 
 # Verbatim copy of the schema this project shipped before the keyed store.
 LEGACY_SCHEMA = (
@@ -80,7 +80,7 @@ def read_sql(path, sql, params=()):
 
 def force_cold_start(db_path):
     """Make the next connection re-run _ensure_ready, migration included."""
-    app_module._schema_ready_paths.discard(str(db_path))
+    store._schema_ready_paths.discard(str(db_path))
 
 
 def test_legacy_row_becomes_the_lists_document_byte_for_byte(client, db_path):
@@ -255,7 +255,7 @@ def test_concurrent_cold_start_over_a_legacy_database_does_not_race(db_path):
     def open_one():
         start.wait()
         try:
-            conn = app_module._connect()
+            conn = store._connect()
             conn.close()
         except BaseException as exc:  # noqa: BLE001 - recorded, then asserted on
             errors.append(exc)
@@ -296,7 +296,7 @@ def test_cold_start_setup_runs_once_and_is_never_entered_concurrently(
     """
     build_legacy_db(db_path)
 
-    real_migrate = app_module._migrate_legacy_state
+    real_migrate = store._migrate_legacy_state
     state = {"inside": 0, "peak": 0, "calls": 0}
     guard = threading.Lock()
 
@@ -312,7 +312,7 @@ def test_cold_start_setup_runs_once_and_is_never_entered_concurrently(
             with guard:
                 state["inside"] -= 1
 
-    monkeypatch.setattr(app_module, "_migrate_legacy_state", instrumented)
+    monkeypatch.setattr(store, "_migrate_legacy_state", instrumented)
 
     errors: list[BaseException] = []
     start = threading.Event()
@@ -320,7 +320,7 @@ def test_cold_start_setup_runs_once_and_is_never_entered_concurrently(
     def open_one():
         start.wait()
         try:
-            conn = app_module._connect()
+            conn = store._connect()
             conn.close()
         except BaseException as exc:  # noqa: BLE001 - recorded, then asserted on
             errors.append(exc)
@@ -357,7 +357,7 @@ def test_no_request_can_observe_the_database_before_the_migration_completes(
     """
     build_legacy_db(db_path)
 
-    real_migrate = app_module._migrate_legacy_state
+    real_migrate = store._migrate_legacy_state
     entered = threading.Event()
     errors: list[BaseException] = []
 
@@ -366,11 +366,11 @@ def test_no_request_can_observe_the_database_before_the_migration_completes(
         time.sleep(0.2)
         return real_migrate(conn)
 
-    monkeypatch.setattr(app_module, "_migrate_legacy_state", slow_migrate)
+    monkeypatch.setattr(store, "_migrate_legacy_state", slow_migrate)
 
     def cold_start():
         try:
-            conn = app_module._connect()
+            conn = store._connect()
             conn.close()
         except BaseException as exc:  # noqa: BLE001 - recorded, then asserted on
             errors.append(exc)

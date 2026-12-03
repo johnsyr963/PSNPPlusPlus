@@ -11,6 +11,7 @@ import pytest
 from conftest import AUTH, BASE, KEY
 
 import app as app_module
+import store
 
 
 def lists_doc(**lists):
@@ -42,7 +43,7 @@ SCRATCH = "scratch"
 @pytest.fixture()
 def second_document(monkeypatch):
     monkeypatch.setitem(
-        app_module.EMPTY_DOCUMENTS, SCRATCH, {"version": 1, "settings": {}}
+        store.EMPTY_DOCUMENTS, SCRATCH, {"version": 1, "settings": {}}
     )
     return SCRATCH
 
@@ -149,7 +150,7 @@ def test_the_empty_document_template_cannot_be_mutated_through_a_response(client
     """A caller mutating the returned dict must not poison later requests."""
     first = get(client, SCRATCH).json()
     first["doc"]["settings"]["injected"] = True
-    app_module._empty_doc(SCRATCH)["settings"]["also_injected"] = True
+    store._empty_doc(SCRATCH)["settings"]["also_injected"] = True
 
     assert get(client, SCRATCH).json()["doc"] == {"version": 1, "settings": {}}
 
@@ -343,14 +344,14 @@ def test_history_of_an_unwritten_document_is_empty_not_an_error(client, second_d
 # --------------------------------------------------------------------------
 
 def test_history_is_capped_at_100_and_prunes_oldest_first(client):
-    total = app_module.HISTORY_LIMIT + 5
+    total = store.HISTORY_LIMIT + 5
     for rev in range(total):
         assert put(client, lists_doc(**{f"k{rev}": {}}), rev).status_code == 200
 
     revisions = [e["revision"] for e in history(client).json()["revisions"]]
-    assert len(revisions) == app_module.HISTORY_LIMIT
+    assert len(revisions) == store.HISTORY_LIMIT
     # Newest 100 kept, oldest 5 gone — 1..5 pruned, 6..105 retained.
-    assert revisions == list(range(total, total - app_module.HISTORY_LIMIT, -1))
+    assert revisions == list(range(total, total - store.HISTORY_LIMIT, -1))
 
     for gone in range(1, 6):
         assert client.get(f"{BASE}/state/history/{gone}", headers=AUTH).status_code == 404
@@ -358,7 +359,7 @@ def test_history_is_capped_at_100_and_prunes_oldest_first(client):
 
 
 def test_the_history_table_itself_stays_bounded(client, db_path):
-    for rev in range(app_module.HISTORY_LIMIT + 20):
+    for rev in range(store.HISTORY_LIMIT + 20):
         put(client, lists_doc(**{f"k{rev}": {}}), rev)
 
     conn = sqlite3.connect(str(db_path))
@@ -368,12 +369,12 @@ def test_the_history_table_itself_stays_bounded(client, db_path):
         ).fetchone()[0]
     finally:
         conn.close()
-    assert count == app_module.HISTORY_LIMIT
+    assert count == store.HISTORY_LIMIT
 
 
 def test_pruning_one_document_leaves_the_other_alone(client, second_document):
     put(client, settings_doc(theme="dark"), 0, document=SCRATCH)
-    for rev in range(app_module.HISTORY_LIMIT + 5):
+    for rev in range(store.HISTORY_LIMIT + 5):
         put(client, lists_doc(**{f"k{rev}": {}}), rev)
 
     assert [e["revision"] for e in history(client, SCRATCH).json()["revisions"]] == [1]
@@ -393,7 +394,7 @@ def test_each_document_retains_its_own_full_window(client, second_document):
     document being pruned silently loses half its retained revisions. The
     single-revision case above cannot see that; this one can.
     """
-    over = app_module.HISTORY_LIMIT + 5
+    over = store.HISTORY_LIMIT + 5
     for rev in range(over):
         put(client, settings_doc(**{f"s{rev}": {}}), rev, document=SCRATCH)
     for rev in range(over):
@@ -401,13 +402,13 @@ def test_each_document_retains_its_own_full_window(client, second_document):
 
     for document in ("lists", SCRATCH):
         revisions = [e["revision"] for e in history(client, document).json()["revisions"]]
-        assert len(revisions) == app_module.HISTORY_LIMIT, (document, len(revisions))
+        assert len(revisions) == store.HISTORY_LIMIT, (document, len(revisions))
         assert revisions[0] == over
-        assert revisions[-1] == over - app_module.HISTORY_LIMIT + 1
+        assert revisions[-1] == over - store.HISTORY_LIMIT + 1
 
 
 def test_the_current_revision_is_always_present_in_its_own_history(client):
-    for rev in range(app_module.HISTORY_LIMIT + 3):
+    for rev in range(store.HISTORY_LIMIT + 3):
         put(client, lists_doc(**{f"k{rev}": {}}), rev)
     current = get(client).json()
     full = client.get(f"{BASE}/state/history/{current['revision']}", headers=AUTH).json()
@@ -565,7 +566,7 @@ def test_restore_of_an_unretained_revision_is_a_404_and_writes_nothing(client):
 
 
 def test_restore_of_a_pruned_revision_is_a_404(client):
-    for rev in range(app_module.HISTORY_LIMIT + 5):
+    for rev in range(store.HISTORY_LIMIT + 5):
         put(client, lists_doc(**{f"k{rev}": {}}), rev)
     current = get(client).json()["revision"]
     assert restore(client, base_revision=current, revision=1).status_code == 404
@@ -739,7 +740,7 @@ def test_concurrent_writers_on_one_document_produce_exactly_one_winner(client):
 def test_concurrent_writers_leave_history_consistent(client, db_path):
     """No accepted write may lose its history row, and the cap must hold."""
     revision = 0
-    for _ in range(app_module.HISTORY_LIMIT + 10):
+    for _ in range(store.HISTORY_LIMIT + 10):
         revision = put(client, lists_doc(**{f"k{revision}": {}}), revision).json()["revision"]
 
     accepted = []
@@ -774,7 +775,7 @@ def test_concurrent_writers_leave_history_consistent(client, db_path):
         ).fetchone()[0]
     finally:
         conn.close()
-    assert count == app_module.HISTORY_LIMIT
+    assert count == store.HISTORY_LIMIT
     assert newest == accepted[0]
     assert get(client).json()["revision"] == accepted[0]
 
