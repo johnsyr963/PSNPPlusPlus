@@ -295,3 +295,21 @@ test('closing removes the document listener, however it was closed', () => {
   }
 });
 
+
+test('placed again once on the page, a chip in the bottom corner gets a panel whose bottom fits', () => {
+  // The first placement runs before the panel is in the document, when it has
+  // no height yet, so only the second one can pull it up off the bottom edge.
+  installFakeDocument();
+  installFakeWindow({ width: 1280, height: 800 });
+  try {
+    const anchor = anchorAt({ left: 1280 - EDGE_INSET_PX - 120, top: 760 });
+    const panel = createSettingsPanel({ anchor, side: 'right' });
+    panel.element.offsetHeight = 360;
+    panel.reposition();
+    const top = Number.parseInt(panel.element.style.top, 10);
+    assert.equal(top, 800 - EDGE_INSET_PX - 360);
+  } finally {
+    uninstallFakeWindow();
+    uninstallFakeDocument();
+  }
+});

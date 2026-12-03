@@ -278,6 +278,7 @@ export async function openSettings({ chip = null } = {}) {
       activePanel = panel;
       chip?.setPanelOpen?.(true);
       document.body.appendChild(panel.element);
+      panel.reposition();
       // Only now can the panel carry a message. `panel` being non-null is not
       // the same as the panel being ON SCREEN, and writing an error into a
       // detached node is indistinguishable from swallowing it.

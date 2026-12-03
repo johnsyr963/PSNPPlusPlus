@@ -517,5 +517,8 @@ export function createSettingsPanel({
     element.style.bottom = 'auto';
   }
 
-  return { element, close, showMessage };
+  // `reposition` is for the caller to run once the panel is in the document:
+  // the placement above ran detached, with no height to clamp, so a chip in a
+  // bottom corner left the panel hanging off the screen (2026-12-03).
+  return { element, close, showMessage, reposition: position };
 }
