@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="assets/banner.png" width="100%" alt="PSNP++ — two-way sync for PSNP+ game lists">
+<img src="assets/icon-128.png" width="100" alt="PSNP++">
+
+# PSNP++
 
 **Two-way sync for your [PSNP+](https://psnp-plus.huskycode.dev) game lists, across every device.**
 
@@ -16,23 +18,17 @@ on one machine, on all of them.
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/divider-dark.png"><img src="assets/divider-light.png" width="100%" alt=""></picture>
-
 PSNP+ keeps its game lists in `localStorage`, so a wishlist you build on the desktop simply
 does not exist on the laptop. PSNP++ syncs them through a small service on your own server.
 
 It is a **companion** to PSNP+, not a replacement. Install both, and PSNP+ keeps updating
 itself from HusKyCode as normal.
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/divider-dark.png"><img src="assets/divider-light.png" width="100%" alt=""></picture>
-
 <div align="center">
 <img src="assets/preview.png" alt="The status chip in each of its states, beside the settings panel showing three daily backups with restore buttons" width="820">
 <br>
 <sub>The status chip in each of its states, and the panel it opens — rendered from the real modules. <a href="#regenerating-the-icon-and-preview">Regenerate</a>.</sub>
 </div>
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/divider-dark.png"><img src="assets/divider-light.png" width="100%" alt=""></picture>
 
 Everything lives behind one chip in the corner of any psnprofiles.com page. It tells you the
 sync state at a glance, left-click syncs, and right-click opens the panel: your sync key and
@@ -56,7 +52,7 @@ its own revision of every push behind that, which is what makes a second device 
 > It writes to your saved lists. Read [How it touches PSNP+](#how-it-touches-psnp) and keep
 > your own backups. MIT licensed, which means as-is and with no warranty.
 
-## <img src="assets/icon-download.png" width="22" align="top"> &nbsp;Install
+## Install
 
 > [!NOTE]
 > This installs from the author's server and syncs against it, which needs a key you will
@@ -76,7 +72,7 @@ own it has nothing to sync. Get it from <https://psnp-plus.huskycode.dev>.
 Then load any psnprofiles.com page, **right-click the status chip** in the corner, and paste
 your sync key. Repeat on each device.
 
-## <img src="assets/icon-server.png" width="22" align="top"> &nbsp;Running your own
+## Running your own
 
 The sync service is a single FastAPI app over SQLite. It holds one document per key and does
 not care what is in it.
@@ -102,7 +98,7 @@ not care what is in it.
 An installed copy can also be pointed anywhere at runtime — right-click the status chip and
 set the endpoint — so you do not have to rebuild just to test against a different host.
 
-## <img src="assets/icon-link.png" width="22" align="top"> &nbsp;How it touches PSNP+
+## How it touches PSNP+
 
 Only through `localStorage` and the page's own `window`, the two things any userscript on the
 page can reach. There is no copy of PSNP+ in this repository and nothing is patched, so
@@ -122,7 +118,7 @@ sure you want to remove X?" for you. It has been **removed.** PSNP+ runs inside 
 own `userscript.html` realm rather than the page's, so a `confirm` this script replaces is
 never the one PSNP+ calls. Verified live. The dialog stays.
 
-## <img src="assets/icon-folder.png" width="22" align="top"> &nbsp;Layout
+## Layout
 
 | Path | Contents |
 |---|---|
@@ -149,7 +145,7 @@ python3 -m http.server 8777 --bind 127.0.0.1 &  # preview only
 node scripts/preview.mjs assets/preview.png
 ```
 
-## <img src="assets/icon-wrench.png" width="22" align="top"> &nbsp;Working on it
+## Working on it
 
 ```bash
 npm install
@@ -177,7 +173,7 @@ is the only version that works for any other flag.
 > increases, and the build reads it from `package.json`. Ship without a bump and every
 > install silently keeps running the old code.
 
-## <img src="assets/icon-heart.png" width="22" align="top"> &nbsp;Credit
+## Credit
 
 **PSNP+ is by [HusKyCode](https://psnp-plus.huskycode.dev).** This repository contains no part
 of it and modifies none of it; all of that functionality, and the work behind it, is theirs.
@@ -190,8 +186,6 @@ PSNP++ only syncs the lists PSNP+ saves.
 <picture><source media="(prefers-color-scheme: dark)" srcset="assets/mark-dark.png"><img alt="Trippixn" src="assets/mark-light.png" width="30"></picture>
 
 Built by **[Trippixn](https://trippixn.com)** &nbsp;·&nbsp; [discord.gg/syria](https://discord.gg/syria)
-
-<picture><source media="(prefers-color-scheme: dark)" srcset="assets/divider-short-dark.png"><img src="assets/divider-short-light.png" width="440" alt=""></picture>
 
 <sub>MIT licensed, built for one setup — if it's useful, fork it and run your own. Issues and pull requests are not monitored.</sub>
 
