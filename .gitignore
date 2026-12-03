@@ -18,3 +18,7 @@ scripts/*.local.sh
 
 # The alert webhook is a credential; only the .example ships.
 sidecar/deploy/alert.env
+
+# Encrypted env backups (npm run secrets:seal). Public repo: they live on this Mac
+# and the PC copy only, never in git.
+secrets/

@@ -12,7 +12,10 @@
     "test:sidecar": "cd sidecar && .venv/bin/python -m pytest -q tests",
     "lint": "eslint userscript scripts --ext .mjs",
     "build": "node userscript/build.mjs",
-    "release": "bash scripts/release.sh"
+    "release": "bash scripts/release.sh",
+    "secrets:seal": "bash scripts/secrets.sh seal",
+    "secrets:open": "bash scripts/secrets.sh open",
+    "sync:pc": "bash scripts/sync-pc.local.sh"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",
