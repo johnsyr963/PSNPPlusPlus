@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PSNP++
 // @namespace    psnppp.trippixn
-// @version      2.3.39
+// @version      2.3.40
 // @description  Two-way cross-device sync for your PSNP+ game lists
 // @icon         https://raw.githubusercontent.com/trippixn963/PSNPPlusPlus/main/assets/icon-128.png
 // @author       Trippixn
@@ -21,7 +21,7 @@
 // @updateURL    https://trippixn.com/psnppp.meta.js
 // ==/UserScript==
 (() => {
-  // userscript/src/doc.mjs
+  // userscript/src/sync/doc.mjs
   var DOC_VERSION = 1;
   var META_FIELDS = [
     "name",
@@ -89,7 +89,7 @@
     return lists;
   }
 
-  // userscript/src/sync-client.mjs
+  // userscript/src/sync/sync-client.mjs
   function gmRequest(options) {
     return new Promise((resolve, reject) => {
       GM_xmlhttpRequest({
@@ -159,7 +159,7 @@
     };
   }
 
-  // userscript/src/treelog.mjs
+  // userscript/src/logging/treelog.mjs
   var REQUEST_TIMEOUT_MS = 1e4;
   async function sendTree({
     endpoint,
@@ -217,7 +217,7 @@
     };
   }
 
-  // userscript/src/device.mjs
+  // userscript/src/logging/device.mjs
   var BROWSERS = [
     ["Edg/", "Edge"],
     ["OPR/", "Opera"],
@@ -251,119 +251,183 @@
     }
   }
 
-  // userscript/src/config.mjs
-  var ENDPOINT_KEY = "psnppp.endpoint";
-  var SECRET_KEY = "psnppp.key";
-  var DEFAULT_ENDPOINT = "https://trippixn.com/api/psnppp";
-  async function loadConfig() {
-    const endpoint = await GM.getValue(ENDPOINT_KEY, DEFAULT_ENDPOINT);
-    const key = await GM.getValue(SECRET_KEY, "");
-    return { endpoint, key };
-  }
-  async function saveConfig({ endpoint, key }) {
-    await GM.setValue(ENDPOINT_KEY, endpoint);
-    await GM.setValue(SECRET_KEY, key);
-  }
-  function isAllowedEndpoint(endpoint) {
-    let parsed;
-    try {
-      parsed = new URL(String(endpoint));
-    } catch {
-      return false;
+  // userscript/src/sync/merger.mjs
+  var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1e3;
+  var clone = (value) => JSON.parse(JSON.stringify(value));
+  function stableStringify(obj) {
+    if (obj === null || typeof obj !== "object") {
+      return JSON.stringify(obj);
     }
-    if (parsed.protocol === "https:") return true;
-    if (parsed.protocol !== "http:") return false;
-    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
-  }
-  var INSECURE_ENDPOINT_MESSAGE = "That endpoint was not saved. The sync key is sent as a request header, so the endpoint must be https:// (http:// is allowed only for localhost or 127.0.0.1).";
-  function describeStoredKey(key) {
-    return key ? "One is already stored. Leave this blank to keep it." : "None stored yet.";
-  }
-  async function applyConfig(submitted) {
-    const endpoint = String(submitted?.endpoint ?? "").trim();
-    const rawKey = submitted?.key;
-    if (!isAllowedEndpoint(endpoint)) {
-      return { ok: false, message: INSECURE_ENDPOINT_MESSAGE };
+    if (Array.isArray(obj)) {
+      return "[" + obj.map((v) => v === void 0 ? "null" : stableStringify(v)).join(",") + "]";
     }
-    const current = await loadConfig();
-    const typedKey = String(rawKey ?? "").trim();
-    const config = { endpoint, key: typedKey === "" ? current.key : typedKey };
-    await saveConfig(config);
-    return { ok: true, config };
+    const sorted = Object.keys(obj).filter((k) => obj[k] !== void 0).sort().map((k) => `"${k}":${stableStringify(obj[k])}`);
+    return "{" + sorted.join(",") + "}";
   }
-
-  // userscript/src/backup.mjs
-  var INDEX_KEY = "psnppp.backups";
-  var MAX_BACKUPS = 3;
-  function trim(index) {
-    const keep = [];
-    const dropped = [];
-    if (!Array.isArray(index)) return { keep, dropped };
-    for (const [position, entry] of index.entries()) {
-      if (position < MAX_BACKUPS || entry?.protected) keep.push(entry);
-      else dropped.push(entry);
+  function sameRecord(a, b) {
+    if (a == null || b == null) return false;
+    const { updatedAt: _a, ...left } = a;
+    const { updatedAt: _b, ...right } = b;
+    return stableStringify(left) === stableStringify(right);
+  }
+  function sameOrder(a, b) {
+    return a.length === b.length && a.every((id, i) => id === b[i]);
+  }
+  function stampChanges(base, local, now) {
+    const out = { version: DOC_VERSION, lists: {} };
+    for (const [listId, localList] of Object.entries(local.lists)) {
+      const baseList = base.lists[listId];
+      const node = clone(localList);
+      node.meta.updatedAt = sameRecord(localList.meta, baseList?.meta) ? baseList.meta.updatedAt : now;
+      node.orderUpdatedAt = baseList != null && sameOrder(localList.gameOrder, baseList.gameOrder) ? baseList.orderUpdatedAt : now;
+      for (const [gameId, localGame] of Object.entries(localList.games)) {
+        const baseGame = baseList?.games?.[gameId];
+        node.games[gameId].updatedAt = sameRecord(localGame, baseGame) ? baseGame.updatedAt : now;
+      }
+      node.deletedGames = {};
+      for (const [gameId, timestamp] of Object.entries(baseList?.deletedGames ?? {})) {
+        if (localList.games[gameId] == null) {
+          node.deletedGames[gameId] = timestamp;
+        }
+      }
+      for (const gameId of Object.keys(baseList?.games ?? {})) {
+        if (localList.games[gameId] == null && node.deletedGames[gameId] == null) {
+          node.deletedGames[gameId] = now;
+        }
+      }
+      node.deletedAt = null;
+      out.lists[listId] = node;
     }
-    return { keep, dropped };
+    for (const [listId, baseList] of Object.entries(base.lists)) {
+      if (local.lists[listId] != null) continue;
+      out.lists[listId] = {
+        meta: clone(baseList.meta),
+        games: {},
+        gameOrder: [],
+        orderUpdatedAt: baseList.orderUpdatedAt,
+        deletedGames: clone(baseList.deletedGames ?? {}),
+        deletedAt: baseList.deletedAt ?? now
+      };
+    }
+    return out;
   }
-  async function saveBackup(lists, now = Date.now(), { protect = null } = {}) {
-    const index = await GM.getValue(INDEX_KEY, []);
-    const id = `psnppp.backup.${now}`;
-    await GM.setValue(id, JSON.stringify(lists));
-    const next = [{ id, at: now, listCount: lists.length }, ...index].map((entry) => {
-      const { protected: _cleared, ...rest } = entry;
-      return entry.id === protect ? { ...rest, protected: true } : rest;
-    });
-    const { keep, dropped } = trim(next);
-    await GM.setValue(INDEX_KEY, keep);
-    for (const entry of dropped) {
-      try {
-        await GM.deleteValue(entry.id);
-      } catch (error) {
-        console.error("[psnppp] could not delete an evicted backup:", error);
+  function mergeTombstones(left = {}, right = {}) {
+    const out = { ...left };
+    for (const [gameId, deletedAt] of Object.entries(right)) {
+      if (out[gameId] == null || deletedAt > out[gameId]) out[gameId] = deletedAt;
+    }
+    return out;
+  }
+  function latestActivity(node) {
+    if (node == null) return 0;
+    let latest = Math.max(node.meta?.updatedAt ?? 0, node.orderUpdatedAt ?? 0);
+    for (const game of Object.values(node.games ?? {})) {
+      if (game.updatedAt > latest) latest = game.updatedAt;
+    }
+    return latest;
+  }
+  function pickNewer(localItem, remoteItem) {
+    const localTs = localItem?.updatedAt ?? 0;
+    const remoteTs = remoteItem?.updatedAt ?? 0;
+    if (localTs !== remoteTs) return localTs > remoteTs ? localItem : remoteItem;
+    return stableStringify(localItem) >= stableStringify(remoteItem) ? localItem : remoteItem;
+  }
+  function pickOrderSource(localNode, remoteNode) {
+    if (localNode.deletedAt != null) return remoteNode;
+    if (remoteNode.deletedAt != null) return localNode;
+    const localTs = localNode.orderUpdatedAt ?? 0;
+    const remoteTs = remoteNode.orderUpdatedAt ?? 0;
+    if (localTs !== remoteTs) return localTs > remoteTs ? localNode : remoteNode;
+    return stableStringify(localNode.gameOrder) >= stableStringify(remoteNode.gameOrder) ? localNode : remoteNode;
+  }
+  function mergeList(localNode, remoteNode) {
+    if (localNode == null) return clone(remoteNode);
+    if (remoteNode == null) return clone(localNode);
+    const deletedAt = Math.max(localNode.deletedAt ?? 0, remoteNode.deletedAt ?? 0);
+    if (deletedAt > 0) {
+      const survivor = localNode.deletedAt != null ? remoteNode : localNode;
+      if (deletedAt > latestActivity(survivor)) {
+        const meta2 = clone(pickNewer(localNode.meta, remoteNode.meta));
+        const deletingNode = localNode.deletedAt != null ? localNode : remoteNode;
+        return {
+          meta: meta2,
+          games: {},
+          gameOrder: [],
+          orderUpdatedAt: deletingNode.orderUpdatedAt ?? 0,
+          deletedGames: mergeTombstones(localNode.deletedGames, remoteNode.deletedGames),
+          deletedAt
+        };
       }
     }
-    return id;
-  }
-  async function listBackups() {
-    return trim(await GM.getValue(INDEX_KEY, [])).keep;
-  }
-  var easternDayFormat;
-  function easternDay(at) {
-    if (!Number.isFinite(at)) return null;
-    try {
-      easternDayFormat ??= new Intl.DateTimeFormat("en-CA", {
-        timeZone: "America/New_York",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit"
-      });
-      return easternDayFormat.format(at);
-    } catch (error) {
-      console.error("[psnppp] could not read the Eastern date:", error);
-      return null;
+    const meta = clone(pickNewer(localNode.meta, remoteNode.meta));
+    const deletedGames = mergeTombstones(localNode.deletedGames, remoteNode.deletedGames);
+    const games = {};
+    const gameIds = /* @__PURE__ */ new Set([...Object.keys(localNode.games), ...Object.keys(remoteNode.games)]);
+    for (const gameId of gameIds) {
+      const localGame = localNode.games[gameId];
+      const remoteGame = remoteNode.games[gameId];
+      const winner = localGame == null ? remoteGame : remoteGame == null ? localGame : pickNewer(localGame, remoteGame);
+      const tombstone = deletedGames[gameId];
+      if (tombstone != null && tombstone > winner.updatedAt) continue;
+      if (tombstone != null) delete deletedGames[gameId];
+      games[gameId] = clone(winner);
     }
-  }
-  async function saveDailyBackup(lists, now = Date.now(), { force = false } = {}) {
-    if (force) return saveBackup(lists, now);
-    const index = await GM.getValue(INDEX_KEY, []);
-    const newest = Array.isArray(index) ? index[0] : null;
-    const today = easternDay(now);
-    const last = newest == null ? null : easternDay(newest.at);
-    if (today != null && last === today) return null;
-    return saveBackup(lists, now);
-  }
-  async function restoreBackup(id) {
-    const raw = await GM.getValue(id, null);
-    if (raw == null) throw new Error(`No such backup: ${id}`);
-    try {
-      return JSON.parse(raw);
-    } catch (error) {
-      throw new Error(`Backup ${id} is corrupt: ${error.message}`, { cause: error });
+    const orderSource = pickOrderSource(localNode, remoteNode);
+    const gameOrder = orderSource.gameOrder.filter((id) => games[id] != null);
+    const seen = new Set(gameOrder);
+    for (const gameId of Object.keys(games)) {
+      if (!seen.has(gameId)) gameOrder.push(gameId);
     }
+    return {
+      meta,
+      games,
+      gameOrder,
+      orderUpdatedAt: Math.max(localNode.orderUpdatedAt ?? 0, remoteNode.orderUpdatedAt ?? 0),
+      deletedGames,
+      deletedAt: null
+    };
+  }
+  function mergeDoc(base, local, remote, now) {
+    const out = { version: DOC_VERSION, lists: {} };
+    const listIds = /* @__PURE__ */ new Set([...Object.keys(local.lists), ...Object.keys(remote.lists)]);
+    for (const listId of listIds) {
+      out.lists[listId] = mergeList(local.lists[listId], remote.lists[listId]);
+    }
+    return out;
+  }
+  function gcTombstones(doc, now, ttl = TOMBSTONE_TTL_MS) {
+    const out = { version: DOC_VERSION, lists: {} };
+    for (const [listId, node] of Object.entries(doc.lists)) {
+      if (node.deletedAt != null && now - node.deletedAt > ttl) continue;
+      const copy = clone(node);
+      for (const [gameId, deletedAt] of Object.entries(copy.deletedGames)) {
+        if (now - deletedAt > ttl) delete copy.deletedGames[gameId];
+      }
+      out.lists[listId] = copy;
+    }
+    return out;
   }
 
-  // userscript/src/lists-bridge.mjs
+  // userscript/src/constants/storage-keys.mjs
   var LISTS_KEY = "psnpp-lists";
+  var SCRIPT_STATE_KEY = "psnpp-scriptstate";
+  var KEY_PREFIX = "psnppp.";
+  var OLD_KEY_PREFIX = "psnpsync.";
+  var ENDPOINT_KEY = "psnppp.endpoint";
+  var SECRET_KEY = "psnppp.key";
+  var BASE_KEY = "psnppp.base";
+  var BACKUP_INDEX_KEY = "psnppp.backups";
+  var BACKUP_ID_PREFIX = "psnppp.backup.";
+  var POSITION_KEY = "psnppp.chipPosition";
+  var UNREADABLE_KEY = "psnppp.unreadableLists";
+  var LAST_SYNC_KEY = "psnppp.lastSync";
+  var HALT_LOG_KEY = "psnppp.haltLogged";
+  var STARTUP_LOG_KEY = "psnppp.lastStartupLog";
+  var PSNP_PLUS_VERSION_KEY = "psnppp.psnpPlusVersion";
+  var UPDATE_STATE_KEY = "psnppp.updateCheck";
+  var RETIRED_HISTORY_KEY = "psnppp.history";
+
+  // userscript/src/storage/lists-bridge.mjs
   function readLists(storage) {
     try {
       const raw = storage.getItem(LISTS_KEY);
@@ -459,33 +523,834 @@
     };
   }
 
-  // userscript/src/server-copy.mjs
-  var SERVER_COPY_ID = "server";
-  var UNREADABLE_KEY = "psnppp.unreadableLists";
-  function parsesToArray(raw) {
+  // userscript/src/sync/cycle-delta.mjs
+  var ZERO_DELTA = {
+    listsAdded: 0,
+    listsRemoved: 0,
+    gamesAdded: 0,
+    gamesRemoved: 0,
+    listsLinked: 0
+  };
+  var NAMED_GAME_LIMIT = 20;
+  var zeroDelta = () => ({ ...ZERO_DELTA, addedGames: [], removedGames: [] });
+  function summarizeDelta(before, after, renames) {
+    const gameIds = (list) => new Set((list.games ?? []).map((g) => String(g.id)));
+    const titlesById = (list) => new Map(
+      (list.games ?? []).map((g) => [String(g.id), typeof g.title === "string" ? g.title : ""])
+    );
+    const beforeById = new Map(before.map((l) => [renames.get(String(l.id)) ?? String(l.id), l]));
+    const afterById = new Map(after.map((l) => [String(l.id), l]));
+    const delta = { ...ZERO_DELTA, listsLinked: renames.size, addedGames: [], removedGames: [] };
+    const note = (bucket, title, listName) => {
+      if (bucket.length >= NAMED_GAME_LIMIT || !title) return;
+      bucket.push({ title, list: listName });
+    };
+    const nameOf = (list) => typeof list.name === "string" && list.name ? list.name : "a list";
+    for (const [listId, list] of afterById) {
+      const previous = beforeById.get(listId);
+      const titles = titlesById(list);
+      const listName = nameOf(list);
+      if (previous == null) {
+        delta.listsAdded += 1;
+        delta.gamesAdded += titles.size;
+        for (const [, title] of titles) note(delta.addedGames, title, listName);
+        continue;
+      }
+      const had = gameIds(previous);
+      const hadTitles = titlesById(previous);
+      for (const gameId of titles.keys()) {
+        if (had.has(gameId)) continue;
+        delta.gamesAdded += 1;
+        note(delta.addedGames, titles.get(gameId), listName);
+      }
+      for (const gameId of had) {
+        if (titles.has(gameId)) continue;
+        delta.gamesRemoved += 1;
+        note(delta.removedGames, hadTitles.get(gameId), listName);
+      }
+    }
+    for (const [listId, list] of beforeById) {
+      if (afterById.has(listId)) continue;
+      delta.listsRemoved += 1;
+      delta.gamesRemoved += gameIds(list).size;
+      for (const [, title] of titlesById(list)) note(delta.removedGames, title, nameOf(list));
+    }
+    return delta;
+  }
+  function dropLists(doc, ids) {
+    if (ids.size === 0) return doc;
+    const out = { version: doc.version, lists: {} };
+    for (const [listId, node] of Object.entries(doc.lists)) {
+      if (!ids.has(listId)) out.lists[listId] = node;
+    }
+    return out;
+  }
+
+  // userscript/src/sync/adopt.mjs
+  var clone2 = (value) => JSON.parse(JSON.stringify(value));
+  var normalize = (name) => String(name ?? "").trim().toLowerCase();
+  function indexByName(doc) {
+    const byName = /* @__PURE__ */ new Map();
+    for (const [listId, node] of Object.entries(doc.lists)) {
+      if (node.deletedAt != null) continue;
+      const key = normalize(node.meta?.name);
+      if (!byName.has(key)) byName.set(key, []);
+      byName.get(key).push(listId);
+    }
+    return byName;
+  }
+  function planAdoptions(localDoc, remoteDoc) {
+    const remoteByName = indexByName(remoteDoc);
+    const localByName = indexByName(localDoc);
+    const adoptions = [];
+    for (const [key, localIds] of localByName) {
+      const remoteIds = remoteByName.get(key);
+      if (localIds.length !== 1 || remoteIds == null || remoteIds.length !== 1) continue;
+      const localId = localIds[0];
+      const remoteId = remoteIds[0];
+      if (localId === remoteId) continue;
+      if (localDoc.lists[remoteId] != null) continue;
+      if (remoteDoc.lists[localId] != null) continue;
+      adoptions.push({ localId, remoteId, name: localDoc.lists[localId].meta.name });
+    }
+    return adoptions;
+  }
+  function applyAdoptions(localDoc, adoptions) {
+    if (adoptions.length === 0) return localDoc;
+    const rename = new Map(adoptions.map((a) => [a.localId, a.remoteId]));
+    for (const { remoteId } of adoptions) {
+      if (localDoc.lists[remoteId] != null && !rename.has(remoteId)) {
+        throw new Error(`Collision: remoteId "${remoteId}" already exists in local and is not being renamed`);
+      }
+    }
+    const out = { version: localDoc.version, lists: {} };
+    for (const [listId, node] of Object.entries(localDoc.lists)) {
+      const newId = rename.get(listId) ?? listId;
+      out.lists[newId] = clone2(node);
+    }
+    return out;
+  }
+  var ACTIVE_LIST_FIELD = "lastActiveGameList";
+  function repointActiveList(storage, adoptions) {
+    if (!Array.isArray(adoptions) || adoptions.length === 0) return false;
     try {
-      return Array.isArray(JSON.parse(raw));
+      const raw = storage.getItem(SCRIPT_STATE_KEY);
+      if (raw == null) return false;
+      const state = JSON.parse(raw);
+      if (state == null || typeof state !== "object" || Array.isArray(state)) return false;
+      const current = state[ACTIVE_LIST_FIELD];
+      if (typeof current !== "string" || current === "") return false;
+      const renamed = adoptions.find((a) => a.localId === current);
+      if (renamed == null) return false;
+      state[ACTIVE_LIST_FIELD] = renamed.remoteId;
+      storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));
+      return true;
     } catch {
       return false;
     }
   }
-  async function restoreServerCopy({ storage, client, saveBackup: saveBackup2, setValue, now = Date.now() }) {
-    const { revision, doc } = await client.getState();
-    const lists = fromDoc(doc);
-    if (lists.length === 0) throw new Error("The server has no lists to restore");
-    const raw = storage.getItem(LISTS_KEY);
-    if (raw != null) {
-      if (parsesToArray(raw)) {
-        await saveBackup2(readSyncable(storage).syncable, now);
-      } else {
-        await setValue(UNREADABLE_KEY, raw);
-      }
+  function reconcileActiveList(storage, idsBefore, idsAfter) {
+    try {
+      const before = new Set(idsBefore ?? []);
+      const after = new Set(idsAfter ?? []);
+      const raw = storage.getItem(SCRIPT_STATE_KEY);
+      if (raw == null) return null;
+      const state = JSON.parse(raw);
+      if (state == null || typeof state !== "object" || Array.isArray(state)) return null;
+      const current = state[ACTIVE_LIST_FIELD];
+      if (typeof current !== "string" || current === "") return null;
+      if (after.has(current)) return null;
+      if (!before.has(current)) return null;
+      const survivor = (idsAfter ?? [])[0] ?? null;
+      if (survivor == null) return null;
+      state[ACTIVE_LIST_FIELD] = survivor;
+      storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));
+      return { from: current, to: survivor };
+    } catch {
+      return null;
     }
-    writeSyncable(storage, lists);
-    return { revision, lists };
   }
 
-  // userscript/src/icon-data.mjs
+  // userscript/src/sync/sync-cycle.mjs
+  var DEFAULT_MAX_ATTEMPTS = 3;
+  function fingerprint(lists) {
+    return JSON.stringify([...lists].sort((a, b) => String(a.id).localeCompare(String(b.id))));
+  }
+  function stableStringify2(value) {
+    if (value === null || typeof value !== "object") {
+      return JSON.stringify(value);
+    }
+    if (Array.isArray(value)) {
+      return "[" + value.map((v) => v === void 0 ? "null" : stableStringify2(v)).join(",") + "]";
+    }
+    const entries = Object.keys(value).filter((key) => value[key] !== void 0).sort().map((key) => `"${key}":${stableStringify2(value[key])}`);
+    return "{" + entries.join(",") + "}";
+  }
+  function sameDoc(left, right) {
+    return stableStringify2(left) === stableStringify2(right);
+  }
+  function readSnapshot(storage) {
+    const raw = storage.getItem(LISTS_KEY);
+    const { syncable, remote } = readSyncable(storage);
+    return { raw, syncable, remote, corrupt: looksCorrupt(raw, syncable, remote) };
+  }
+  function looksCorrupt(raw, syncable, remote) {
+    if (raw == null) return false;
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return true;
+    }
+    if (!Array.isArray(parsed)) return true;
+    if (parsed.length !== syncable.length + remote.length) return true;
+    return syncable.some((l) => l.id == null) || remote.some((l) => l.id == null);
+  }
+  async function runSyncCycle({
+    storage,
+    client,
+    loadBase: loadBase2,
+    saveBase: saveBase2,
+    saveBackup: saveBackup2,
+    confirmAdoptions: confirmAdoptions2,
+    now = Date.now(),
+    maxAttempts = DEFAULT_MAX_ATTEMPTS
+  }) {
+    const base = await loadBase2() ?? emptyDoc();
+    let remote = await client.getState();
+    const adoptions = planAdoptions(toDoc(readSyncable(storage).syncable), remote.doc);
+    const adopt = adoptions.length > 0 && await confirmAdoptions2(adoptions);
+    const renames = new Map(adopt ? adoptions.map((a) => [String(a.localId), String(a.remoteId)]) : []);
+    let pushed = false;
+    let activeListRepair = null;
+    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+      const snapshot = readSnapshot(storage);
+      if (snapshot.raw == null && Object.values(base.lists).some((n) => n.deletedAt == null)) {
+        return { status: "corrupt", reason: "missing", revision: remote.revision, changed: false, delta: zeroDelta() };
+      }
+      if (snapshot.corrupt) {
+        return {
+          status: "corrupt",
+          reason: "unreadable",
+          revision: remote.revision,
+          changed: false,
+          delta: zeroDelta()
+        };
+      }
+      const frozenIds = new Set(snapshot.remote.map((l) => l.id));
+      const workingBase = dropLists(base, frozenIds);
+      const rawLocalDoc = toDoc(snapshot.syncable);
+      const localDoc = adopt ? applyAdoptions(rawLocalDoc, adoptions) : rawLocalDoc;
+      const stamped = stampChanges(workingBase, localDoc, now);
+      const merged = gcTombstones(mergeDoc(workingBase, stamped, remote.doc, now), now);
+      const mergedLists = fromDoc(dropLists(merged, frozenIds));
+      const currentLists = snapshot.syncable;
+      const changed = fingerprint(fromDoc(toDoc(currentLists))) !== fingerprint(mergedLists);
+      const delta = changed ? summarizeDelta(currentLists, mergedLists, renames) : zeroDelta();
+      const localDelta = summarizeDelta(fromDoc(workingBase), currentLists, /* @__PURE__ */ new Map());
+      let settledRevision = remote.revision;
+      if (!sameDoc(merged, remote.doc)) {
+        const result = await client.putState(remote.revision, merged);
+        if (!result.ok) {
+          remote = { revision: result.revision, doc: result.doc };
+          continue;
+        }
+        settledRevision = result.revision;
+        pushed = true;
+        remote = { revision: settledRevision, doc: merged };
+      }
+      if (storage.getItem(LISTS_KEY) !== snapshot.raw) {
+        if (pushed && attempt < maxAttempts) continue;
+        return { status: "synced", revision: settledRevision, changed: false, delta: zeroDelta() };
+      }
+      const deletedLocally = localDelta.gamesRemoved > 0 || localDelta.listsRemoved > 0;
+      if (changed) {
+        const removesLocalContent = delta.gamesRemoved > 0 || delta.listsRemoved > 0;
+        await saveBackup2(
+          deletedLocally ? fromDoc(workingBase) : currentLists,
+          now,
+          { force: removesLocalContent || deletedLocally }
+        );
+        if (storage.getItem(LISTS_KEY) !== snapshot.raw) {
+          if (pushed && attempt < maxAttempts) continue;
+          return { status: "synced", revision: settledRevision, changed: false, delta: zeroDelta() };
+        }
+        const idsBefore = currentLists.map((l) => String(l.id));
+        writeSyncable(storage, mergedLists);
+        if (adopt) repointActiveList(storage, adoptions);
+        activeListRepair = reconcileActiveList(
+          storage,
+          idsBefore,
+          mergedLists.map((l) => String(l.id))
+        );
+      }
+      await saveBase2(dropLists(merged, frozenIds));
+      return { status: "synced", revision: settledRevision, changed, delta, localDelta, activeListRepair };
+    }
+    return { status: "conflict", revision: remote.revision, changed: false, delta: zeroDelta() };
+  }
+
+  // userscript/src/storage/backup.mjs
+  var MAX_BACKUPS = 3;
+  function trim(index) {
+    const keep = [];
+    const dropped = [];
+    if (!Array.isArray(index)) return { keep, dropped };
+    for (const [position, entry] of index.entries()) {
+      if (position < MAX_BACKUPS || entry?.protected) keep.push(entry);
+      else dropped.push(entry);
+    }
+    return { keep, dropped };
+  }
+  async function saveBackup(lists, now = Date.now(), { protect = null } = {}) {
+    const index = await GM.getValue(BACKUP_INDEX_KEY, []);
+    const id = `${BACKUP_ID_PREFIX}${now}`;
+    await GM.setValue(id, JSON.stringify(lists));
+    const next = [{ id, at: now, listCount: lists.length }, ...index].map((entry) => {
+      const { protected: _cleared, ...rest } = entry;
+      return entry.id === protect ? { ...rest, protected: true } : rest;
+    });
+    const { keep, dropped } = trim(next);
+    await GM.setValue(BACKUP_INDEX_KEY, keep);
+    for (const entry of dropped) {
+      try {
+        await GM.deleteValue(entry.id);
+      } catch (error) {
+        console.error("[psnppp] could not delete an evicted backup:", error);
+      }
+    }
+    return id;
+  }
+  async function listBackups() {
+    return trim(await GM.getValue(BACKUP_INDEX_KEY, [])).keep;
+  }
+  var easternDayFormat;
+  function easternDay(at) {
+    if (!Number.isFinite(at)) return null;
+    try {
+      easternDayFormat ??= new Intl.DateTimeFormat("en-CA", {
+        timeZone: "America/New_York",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit"
+      });
+      return easternDayFormat.format(at);
+    } catch (error) {
+      console.error("[psnppp] could not read the Eastern date:", error);
+      return null;
+    }
+  }
+  async function saveDailyBackup(lists, now = Date.now(), { force = false } = {}) {
+    if (force) return saveBackup(lists, now);
+    const index = await GM.getValue(BACKUP_INDEX_KEY, []);
+    const newest = Array.isArray(index) ? index[0] : null;
+    const today = easternDay(now);
+    const last = newest == null ? null : easternDay(newest.at);
+    if (today != null && last === today) return null;
+    return saveBackup(lists, now);
+  }
+  async function restoreBackup(id) {
+    const raw = await GM.getValue(id, null);
+    if (raw == null) throw new Error(`No such backup: ${id}`);
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      throw new Error(`Backup ${id} is corrupt: ${error.message}`, { cause: error });
+    }
+  }
+
+  // userscript/src/storage/config.mjs
+  var DEFAULT_ENDPOINT = "https://trippixn.com/api/psnppp";
+  async function loadConfig() {
+    const endpoint = await GM.getValue(ENDPOINT_KEY, DEFAULT_ENDPOINT);
+    const key = await GM.getValue(SECRET_KEY, "");
+    return { endpoint, key };
+  }
+  async function saveConfig({ endpoint, key }) {
+    await GM.setValue(ENDPOINT_KEY, endpoint);
+    await GM.setValue(SECRET_KEY, key);
+  }
+  function isAllowedEndpoint(endpoint) {
+    let parsed;
+    try {
+      parsed = new URL(String(endpoint));
+    } catch {
+      return false;
+    }
+    if (parsed.protocol === "https:") return true;
+    if (parsed.protocol !== "http:") return false;
+    return parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1";
+  }
+  var INSECURE_ENDPOINT_MESSAGE = "That endpoint was not saved. The sync key is sent as a request header, so the endpoint must be https:// (http:// is allowed only for localhost or 127.0.0.1).";
+  function describeStoredKey(key) {
+    return key ? "One is already stored. Leave this blank to keep it." : "None stored yet.";
+  }
+  async function applyConfig(submitted) {
+    const endpoint = String(submitted?.endpoint ?? "").trim();
+    const rawKey = submitted?.key;
+    if (!isAllowedEndpoint(endpoint)) {
+      return { ok: false, message: INSECURE_ENDPOINT_MESSAGE };
+    }
+    const current = await loadConfig();
+    const typedKey = String(rawKey ?? "").trim();
+    const config = { endpoint, key: typedKey === "" ? current.key : typedKey };
+    await saveConfig(config);
+    return { ok: true, config };
+  }
+
+  // userscript/src/ui/chip-text.mjs
+  var countOf = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  function describeDelta(delta) {
+    if (delta == null) return "lists updated";
+    const parts = [];
+    if (delta.gamesAdded > 0) parts.push(`+${countOf(delta.gamesAdded, "game")}`);
+    if (delta.gamesRemoved > 0) parts.push(`-${countOf(delta.gamesRemoved, "game")}`);
+    if (delta.listsAdded > 0) parts.push(`+${countOf(delta.listsAdded, "list")}`);
+    if (delta.listsRemoved > 0) parts.push(`-${countOf(delta.listsRemoved, "list")}`);
+    if (delta.listsLinked > 0) parts.push(`${countOf(delta.listsLinked, "list")} linked`);
+    return parts.length > 0 ? parts.join(", ") : "lists updated";
+  }
+  function describeSyncResult(result) {
+    if (result.status === "synced") {
+      return result.changed ? {
+        state: "reload",
+        detail: `Revision ${result.revision} \u2014 ${describeDelta(result.delta)} \u2014 reload the page to see your updated lists`
+      } : { state: "synced", detail: `Revision ${result.revision}` };
+    }
+    if (result.status === "corrupt" && result.reason === "missing") {
+      return {
+        state: "halted",
+        detail: "This device has no saved lists any more (cleared?) \u2014 nothing was synced. Right-click, open Backups and restore the Server copy."
+      };
+    }
+    if (result.status === "corrupt") {
+      return {
+        state: "halted",
+        detail: "Your PSNP+ list data looks unreadable \u2014 nothing was synced. Right-click to restore a backup."
+      };
+    }
+    return { state: "conflict", detail: "Could not settle \u2014 try again" };
+  }
+  function createIndicatorPainter(setState) {
+    let awaitingReload = false;
+    let reloadDetail = "";
+    let updateAvailable = false;
+    let updateDetail = "";
+    let saveFailed = false;
+    let storageDetail = "";
+    return (state, detail = "") => {
+      if (state === "reload") {
+        awaitingReload = true;
+        reloadDetail = detail;
+      }
+      if (state === "update") {
+        updateAvailable = true;
+        updateDetail = detail;
+      }
+      if (state === "storage") {
+        saveFailed = true;
+        storageDetail = detail;
+      }
+      if (saveFailed && state !== "storage") {
+        setState("storage", storageDetail);
+        return;
+      }
+      if (awaitingReload && (state === "synced" || state === "syncing" || state === "update")) {
+        setState("reload", reloadDetail);
+        return;
+      }
+      if (updateAvailable && (state === "synced" || state === "syncing")) {
+        setState("update", updateDetail);
+        return;
+      }
+      setState(state, detail);
+    };
+  }
+  var INSECURE_ENDPOINT_WARNING = "WARNING: this endpoint is not https, so your sync key is sent unencrypted. Right-click the chip and change it on the Sync tab.";
+  function decorateDetail(detail, endpoint) {
+    const lines = [];
+    if (!isAllowedEndpoint(endpoint)) lines.push(INSECURE_ENDPOINT_WARNING);
+    if (detail) lines.push(detail);
+    return lines.join("\n");
+  }
+  function deltaIsEmpty(d) {
+    if (d == null) return true;
+    return !(d.gamesAdded || d.gamesRemoved || d.listsAdded || d.listsRemoved || d.listsLinked);
+  }
+
+  // userscript/src/logging/sync-log.mjs
+  var STARTUP_LOG_INTERVAL_MS = 6 * 60 * 60 * 1e3;
+  var gameRows = (named) => (named ?? []).map((g) => ["Game", `${g.title} (${g.list})`]);
+  function shouldLogCycle(result) {
+    if (result == null || result.status !== "synced") return false;
+    return result.changed === true || !deltaIsEmpty(result.localDelta);
+  }
+  function logCycle(log, result) {
+    const local = result.localDelta ?? {};
+    const received = result.delta ?? {};
+    log("Sync Completed", [
+      ["Revision", result.revision],
+      ["You changed", deltaIsEmpty(local) ? "nothing" : describeDelta(local)],
+      ["Received", deltaIsEmpty(received) ? "nothing" : describeDelta(received)]
+    ], "\u{1F504}");
+    if (local.gamesAdded > 0) {
+      log("Games Added", [["Count", local.gamesAdded], ...gameRows(local.addedGames)], "\u2795");
+    }
+    if (local.gamesRemoved > 0) {
+      log("Games Removed", [["Count", local.gamesRemoved], ...gameRows(local.removedGames)], "\u2796");
+    }
+    if (local.listsAdded > 0 || local.listsRemoved > 0) {
+      log("Lists Changed", [
+        ["Added", local.listsAdded ?? 0],
+        ["Removed", local.listsRemoved ?? 0]
+      ], "\u{1F4CB}");
+    }
+    if (result.activeListRepair) {
+      log("Active List Repaired", [
+        ["Reason", "our write removed the list PSNP+ had bookmarked"],
+        ["Was", result.activeListRepair.from],
+        ["Now", result.activeListRepair.to]
+      ], "\u26A0\uFE0F");
+    }
+    if (!deltaIsEmpty(received)) {
+      log("Received From Another Device", [
+        ["Summary", describeDelta(received)],
+        ...gameRows(received.addedGames),
+        ...gameRows(received.removedGames).map(([, v]) => ["Removed", v])
+      ], "\u{1F4E5}");
+    }
+  }
+  function countGames(lists) {
+    return (lists ?? []).reduce((n, list) => n + (Array.isArray(list?.games) ? list.games.length : 0), 0);
+  }
+  function restoreLogRows(id, restored) {
+    const at = Number(String(id).split(".").pop());
+    const taken = Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : "unknown";
+    return [
+      ["Backup", id],
+      ["Taken", taken],
+      ["Lists", Array.isArray(restored) ? restored.length : 0],
+      ["Games", countGames(restored)]
+    ];
+  }
+  function outcomeFault(result) {
+    if (result?.status === "conflict") return "conflict";
+    if (result?.status === "corrupt") return `corrupt:${result.reason === "missing" ? "missing" : "unreadable"}`;
+    return null;
+  }
+  function logOutcome(log, result) {
+    if (result?.status === "conflict") {
+      log("Sync Conflicted", [
+        ["Revision", result.revision],
+        ["Attempts", DEFAULT_MAX_ATTEMPTS],
+        ["Reason", "another device kept writing while this one merged"]
+      ], "\u26A0\uFE0F");
+      return;
+    }
+    if (result?.status === "corrupt" && result.reason === "missing") {
+      log("Sync Halted (Lists Gone)", [
+        ["Revision", result.revision],
+        ["Reason", "this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)"],
+        ["Next", "right-click the chip, Backups, restore the Server copy"]
+      ], "\u274C");
+      return;
+    }
+    if (result?.status === "corrupt") {
+      log("Sync Halted (Unreadable Lists)", [
+        ["Revision", result.revision],
+        ["Reason", "the saved lists did not parse"],
+        ["Next", "right-click the chip and restore a backup"]
+      ], "\u274C");
+    }
+  }
+  async function claimDailyLog(fault, now, { getValue, setValue }) {
+    const stamp2 = `${fault}@${easternDay(now)}`;
+    try {
+      if (await getValue(HALT_LOG_KEY, null) === stamp2) return false;
+      await setValue(HALT_LOG_KEY, stamp2);
+    } catch (error) {
+      console.error("[psnppp] could not read the halt log latch:", error);
+    }
+    return true;
+  }
+  function withBackupLog(save, log) {
+    return async (lists, now, options = {}) => {
+      const id = await save(lists, now, options);
+      if (id != null) {
+        log("Backup Taken", [
+          ["Reason", options.force ? "the merge removes something on this device" : "first merge of the day"],
+          ["Lists", Array.isArray(lists) ? lists.length : 0],
+          ["Games", countGames(lists)]
+        ], "\u{1F4BE}");
+      }
+      return id;
+    };
+  }
+  async function shouldLogStartup() {
+    try {
+      const last = Number(await GM.getValue(STARTUP_LOG_KEY, 0)) || 0;
+      if (Date.now() - last < STARTUP_LOG_INTERVAL_MS) return false;
+      await GM.setValue(STARTUP_LOG_KEY, Date.now());
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  // userscript/src/storage/base.mjs
+  var loadBase = async () => {
+    const raw = await GM.getValue(BASE_KEY, null);
+    if (raw == null) return emptyDoc();
+    let parsed;
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      return emptyDoc();
+    }
+    if (parsed == null || typeof parsed.lists !== "object" || parsed.lists === null || Array.isArray(parsed.lists)) {
+      return emptyDoc();
+    }
+    return parsed;
+  };
+  var saveBase = async (doc) => GM.setValue(BASE_KEY, JSON.stringify(doc));
+
+  // userscript/src/storage/migrate.mjs
+  var OLD_DEFAULT_ENDPOINT = "https://trippixn.com/api/psnp-sync";
+  var COPIED_SUFFIXES = ["endpoint", "key", "base"];
+  var OLD_BACKUP_PREFIX = `${OLD_KEY_PREFIX}backup.`;
+  var NEW_BACKUP_PREFIX = BACKUP_ID_PREFIX;
+  var OLD_INDEX_KEY = `${OLD_KEY_PREFIX}backups`;
+  var NEW_INDEX_KEY = BACKUP_INDEX_KEY;
+  var NEW_ENDPOINT_KEY = ENDPOINT_KEY;
+  var read = async (key) => GM.getValue(key, null);
+  async function moveKey(oldKey, newKey) {
+    const oldValue = await read(oldKey);
+    if (oldValue == null) return false;
+    if (await read(newKey) == null) await GM.setValue(newKey, oldValue);
+    await GM.deleteValue(oldKey);
+    return true;
+  }
+  async function migrateBackups() {
+    const oldIndex = await read(OLD_INDEX_KEY);
+    if (!Array.isArray(oldIndex)) return 0;
+    if (await read(NEW_INDEX_KEY) != null) return 0;
+    const newIndex = [];
+    const oldBlobKeys = [];
+    let moved = 0;
+    for (const entry of oldIndex) {
+      if (entry == null || typeof entry.id !== "string" || !entry.id.startsWith(OLD_BACKUP_PREFIX)) {
+        newIndex.push(entry);
+        continue;
+      }
+      const newId = NEW_BACKUP_PREFIX + entry.id.slice(OLD_BACKUP_PREFIX.length);
+      const blob = await read(entry.id);
+      if (blob != null) {
+        await GM.setValue(newId, blob);
+        oldBlobKeys.push(entry.id);
+        moved += 1;
+      }
+      newIndex.push({ ...entry, id: newId });
+    }
+    await GM.setValue(NEW_INDEX_KEY, newIndex);
+    for (const key of oldBlobKeys) await GM.deleteValue(key);
+    await GM.deleteValue(OLD_INDEX_KEY);
+    return moved;
+  }
+  async function rewriteDefaultEndpoint() {
+    const current = await read(NEW_ENDPOINT_KEY);
+    if (current == null) return false;
+    if (current !== OLD_DEFAULT_ENDPOINT && current !== `${OLD_DEFAULT_ENDPOINT}/`) return false;
+    await GM.setValue(NEW_ENDPOINT_KEY, DEFAULT_ENDPOINT);
+    return true;
+  }
+  async function migrateGmStorage() {
+    let keys = 0;
+    for (const suffix of COPIED_SUFFIXES) {
+      if (await moveKey(OLD_KEY_PREFIX + suffix, KEY_PREFIX + suffix)) keys += 1;
+    }
+    const blobs = await migrateBackups();
+    const endpointRewritten = await rewriteDefaultEndpoint();
+    const reaped = await reapRetiredKeys();
+    return { keys, blobs, endpointRewritten, reaped };
+  }
+  var RETIRED_KEYS = [
+    // The panel's Log tab, removed 2026-08-10. Sync activity goes to the Discord
+    // webhook now (treelog.mjs), and keeping a second copy on the device was the
+    // duplication the owner asked to end.
+    RETIRED_HISTORY_KEY
+  ];
+  async function reapRetiredKeys() {
+    let reaped = 0;
+    for (const key of RETIRED_KEYS) {
+      try {
+        if (await GM.getValue(key, null) == null) continue;
+        await GM.deleteValue(key);
+        reaped += 1;
+      } catch (error) {
+        console.error(`[psnppp] could not reap the retired key ${key}:`, error);
+      }
+    }
+    return reaped;
+  }
+
+  // userscript/src/storage/storage-guard.mjs
+  var guarded = /* @__PURE__ */ new WeakMap();
+  var approximateBytes = (value) => {
+    try {
+      return String(value ?? "").length;
+    } catch {
+      return 0;
+    }
+  };
+  function isQuotaError(error) {
+    if (error == null) return false;
+    const name = typeof error.name === "string" ? error.name : "";
+    const code = error.code;
+    return name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" || code === 22 || code === 1014;
+  }
+  function describeStorageFailure({ key, error, bytes }) {
+    const where = key ? `"${key}"` : "a value";
+    return isQuotaError(error) ? `Browser storage is full \u2014 could not save ${where} (${bytes} bytes). Clearing site data for psnprofiles.com will free it.` : `Could not save ${where} to browser storage: ${error?.message ?? "unknown error"}.`;
+  }
+  function installStorageGuard(storage, { onFailure = () => {
+  } } = {}) {
+    if (storage == null) return () => {
+    };
+    const already = guarded.get(storage);
+    if (already) return already;
+    const original = {
+      setItem: storage.setItem,
+      removeItem: storage.removeItem
+    };
+    const report = (key, error, bytes) => {
+      try {
+        onFailure({ key, error, bytes });
+      } catch (reportError) {
+        console.error("[psnppp] the storage reporter itself failed:", reportError);
+      }
+    };
+    const guard = (name, computeBytes) => function guardedWrite(key, value) {
+      try {
+        return original[name].call(storage, key, value);
+      } catch (error) {
+        report(key, error, computeBytes(value));
+        throw error;
+      }
+    };
+    const wrappedSet = guard("setItem", approximateBytes);
+    const wrappedRemove = guard("removeItem", () => 0);
+    storage.setItem = wrappedSet;
+    storage.removeItem = wrappedRemove;
+    const uninstall = () => {
+      if (storage.setItem === wrappedSet) storage.setItem = original.setItem;
+      if (storage.removeItem === wrappedRemove) storage.removeItem = original.removeItem;
+      guarded.delete(storage);
+    };
+    guarded.set(storage, uninstall);
+    return uninstall;
+  }
+
+  // userscript/src/sync/compat.mjs
+  var isIdentity = (value) => typeof value === "string" || typeof value === "number";
+  var isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  function readRaw(storage, key) {
+    try {
+      const raw = storage?.getItem?.(key);
+      return typeof raw === "string" ? raw : null;
+    } catch {
+      return null;
+    }
+  }
+  function readPsnpPlusVersion(storage) {
+    const raw = readRaw(storage, SCRIPT_STATE_KEY);
+    if (raw == null) return null;
+    try {
+      const state = JSON.parse(raw);
+      if (!isPlainObject(state)) return null;
+      const version = state.version;
+      return typeof version === "string" && version !== "" ? version : null;
+    } catch {
+      return null;
+    }
+  }
+  var REASONS = {
+    "list-id": "a list whose id is no longer a plain value",
+    "list-url": "a list whose feed url is no longer plain text",
+    "games-not-array": "a list whose games are no longer stored as a list",
+    "game-not-object": "a game entry that is no longer a record",
+    "game-id": "a game with no usable id",
+    "game-updated-at": "a game carrying a new updatedAt field, which PSNP++ uses for its own bookkeeping",
+    "list-name": "lists that no longer carry a name"
+  };
+  var compatible = (version) => ({ ok: true, code: null, reason: null, version });
+  var incompatible = (code, version) => ({ ok: false, code, reason: REASONS[code], version });
+  var DEFER = Symbol("defer");
+  var REMOTE = Symbol("remote");
+  function checkList(list) {
+    if (list.id == null) return DEFER;
+    const url = list.url;
+    if (url != null && typeof url !== "string") return "list-url";
+    if (isRemoteList(list)) return REMOTE;
+    if (!isIdentity(list.id)) return "list-id";
+    const games = list.games;
+    if (games == null) return null;
+    if (!Array.isArray(games)) return "games-not-array";
+    for (const game of games) {
+      if (!isPlainObject(game)) return "game-not-object";
+      if (!isIdentity(game.id)) return "game-id";
+      if (Object.hasOwn(game, "updatedAt")) return "game-updated-at";
+    }
+    return null;
+  }
+  function checkPsnpPlusCompat(storage) {
+    const version = readPsnpPlusVersion(storage);
+    try {
+      const raw = readRaw(storage, LISTS_KEY);
+      if (raw == null) return compatible(version);
+      let parsed;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        return compatible(version);
+      }
+      if (!Array.isArray(parsed)) return compatible(version);
+      const lists = parsed.filter(isPlainObject);
+      let syncable = 0;
+      let named = 0;
+      for (const list of lists) {
+        const verdict = checkList(list);
+        if (verdict === DEFER || verdict === REMOTE) continue;
+        if (verdict !== null) return incompatible(verdict, version);
+        syncable += 1;
+        if (Object.hasOwn(list, "name")) named += 1;
+      }
+      if (syncable > 0 && named === 0) return incompatible("list-name", version);
+      return compatible(version);
+    } catch (error) {
+      console.error("[psnppp] compatibility check failed:", error);
+      return compatible(version);
+    }
+  }
+  function describeIncompatibility(result) {
+    const version = typeof result?.version === "string" && result.version !== "" ? ` v${result.version}` : "";
+    const reason = typeof result?.reason === "string" && result.reason !== "" ? ` \u2014 ${result.reason}` : "";
+    return `PSNP+${version} has changed how it saves your lists${reason}. PSNP++ has paused syncing: nothing was uploaded and nothing on this device was changed, so your lists are untouched. Syncing resumes once PSNP++ understands the new format.`;
+  }
+  async function recordPsnpPlusVersion(version) {
+    if (typeof version !== "string" || version === "") return;
+    try {
+      const seen = await GM.getValue(PSNP_PLUS_VERSION_KEY, null);
+      if (seen === version) return;
+      await GM.setValue(PSNP_PLUS_VERSION_KEY, version);
+      if (seen != null) {
+        console.info(`[psnppp] PSNP+ changed version: ${seen} -> ${version}`);
+      }
+    } catch (error) {
+      console.error("[psnppp] could not record the PSNP+ version:", error);
+    }
+  }
+
+  // userscript/src/ui/icon-data.mjs
   var ICON_DATA = Object.freeze({
     "backups-tab": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAABIFBMVEUqKgDdxWPdngXOigCfZQBhCwDWmwKZZgCvkUenagKATQBLKwDe1K4AAH9gLwC/PwC1ki/3uAbtqAIAAAD8xhLLiAHYlAKmaAG2dwHimwCRVwD92CpoOQD8506FTAD+5Dd3RAD422yZZAj+0xr02U33ySlrOgDAfQD7525SKgB8RAdlOgB7PQD8+K+SdC66ggf55ov89I398nA7HAGKRgZzQwB/fwD8+szuvC6LbSX/fwAzFQCTVQRTKwD//wD8/fPzzFGNOwDdpg5dMgBHIwBFHgBpOwDv56mqVQCQcB7CqVJcMwB5RgDWqDP/8FD/AAB/AABkOABHGwB2RAB6SABaMgC/fwAqBQBmOwHbuDOviSrglgCgXwBEMwBVVQCmawJexnNQAAAAYHRSTlMG/8tt1g26Bf99pV7/BP8E//39AP7+/v7+/v7+Nf7+/vb//v/+///9/v8ZjgT+//7//v4YGjQC/v//Av8sNwH+/xn/NhX/0f8D//+JzP//AQJKF4q1/wQPaf//0v8PA1/UPoN8AAAENElEQVR42nWWh1bbSBSGRdom26cXIWksybJFwrpAsAFTQtvQ0nu2vP9b7L0jWZaB/c+RwTP3u3UsKWCgLbgevgDNNivNNl+sbW6utfULYy/RNoBrh7H7j8iSKF5L+n5/wxMB2s/uJeN10Gg0GqNeRXMlC/HvMyQCyGdGk8nBwWQy8cy4X2nO5KgoGo0yOQPnwev94F62fjAaV+7CubKMN4L8OM8j0lvbfxN8Yv+SZBwlTQZh2ILaFCfmCfsU7LNHPASrJAKLrhdf8k28f/+feRDsB+xvyb07qbS6W6lV0nNGP4eiVyXnWRhq9fOfoOGwUylv6fArEpTWgICAGbX9cTv9cCmrjCocSxsQOsma1mS3iqADBGQNYE1Ch+1iK8uF/XQyjLryBtDYdoYwwHEUgnlNGNLnnOoKeA4AAWCeRz45mPgxQrP9mQJJCrRRUq82gKwBkoP5qwSnEWZh3jULQNbAah2BY2Y0n/ST8MgOIqI05TzsYj8RIG2AVADhlI/CZKqK3UHC3WkxIDwkAttzBNndARAa5RmJS1fIhMfu4yl2XEhKBc1IU4MHiE/JkCgj05XUxjIjRWEv+hhV4wAGGg7OTYAIHnKahf1r3RnmersfcQpFawihyiKOtVTLAJUZJxaOVr6+HuUJTJJYDVs9aozTUkih6rYioKBvANDy1MKYsMdECrersTtQdiyAmkegHoALnNMSRKofjN4tS43dAcAOqFwCeg3gXFGdCK52iwKB1ABwM4JGALqIzVmZenspf3cwCiqsMbdTQkBqdPt4CMOClSNNw0N9BCcbAR9BNABFAJoHaLcPnS+t1oUzMOgupWlaAVLeBtAzNWkJzaFutxzQ6ZTKWEMyVphW0bQGRIrZ2dPi4wBOSFGW14fgJQbbo/VhBDVWQK8BjNWY1MCVA06LIl3JKREuFUbQqAvzuAXQXuyJ6bdrTr9d9HMIGlstjYCzRRtAeyDFCEYBQQ3tdg4PO1Av+LdaSNlrA8c1AOZYHGTQ3OKliq0Ce6klnjTVW0SgQlWAUHHsnWITXWGVlhVAbwIWATTTaVwULo5d4axSFYsR4AdUpbTnAeqkD4FBtE4tKFW6581BcHtVkF3aAAbmA/sgrf09GYC/wL/GCz5/dQozTY8RUAYjdL/+0ej8/DyttA2Che2LjkBZBDaqtphpZ4iCh1XnDuFZldqesOAl+1FLPwMMZBaS0tQFSPiCu1J9YDvBQ7bnDwS9U5UbL0K1fcv+Cdgb9tSqgfck/l/QO2XfwyPXP6e/OGtjL3tbfjGGP+4LvjIE/s3h82WMT7hUqfjsaVuXZxZXoV/u8h3br18d8OMBHHpISbs9tqSfrPCZ9qBBz+bvGoz9tvW+B4swobOTH561teFwA3auPu+wBfCavfsQO9DVsX+1abTF3l7hujvbqzeCZm8Dxe4Qrp803/4DLmz4aZdmnGQAAAAASUVORK5CYII=",
     "conflict": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAABIFBMVEXHfwAAAAD7xhP4uAf81ijtqQKnaAD/fwC2dAD85kvLhwGSWQD//wD99ZCdYQHYlAGDTQCRWAB/fwD+8nD4zSZ+AAD94jGQVQCpVQD90Rv87WnjmwHBdwBqOwB5RgC0aQBRJgB/PwC6cwAwFQWBTACBTAD++6qJVAD/vwBVVQBmNQD/AAC6ewF4RgDCfQC3dQD/qgBmNwB5RwDTlADZlQC/fwBcOgBrPADIhABXNgh0RAAzAAzBfgDLgwCJPQXRlABOKQlnNgD+/seUWgH9/+FWKwBVABz774nZownfogjPhwDVkAD42kLSiADMiABCFgCDTgCCTwBDHgDosQexawDgogD/8VzjpAStbQC/PwB4Rg5zFwCqqgB2QAC7dADCdQB5C6iyAAAAYHRSTlNgAP7+/v79Avj+/PgB/fz809AC/fkD/jgG/v79NiuvMSoENg6y8/23BANNAdbR/00DjZWx0QQlq1Ie+Q/NeRlPFHP+SPlNCf2c/IKI/6zfFz5QItNFtvvZpgQkCwNuclmqmnkRAAACeElEQVR42u2V13LiQBBF1ZOYICGEJILAgMGAbZzDOq/T5pxz+P+/2BlJBiTww75tbfmqeOm5p7ura6ax4C9l3QH/HlDYKs86csFpoJD+MrJzwSlgBO3zdp6woXlem1/BhsMgQmewnPU/eSFwcyrNFNDbEw989Hu6xjI8rwx8dDoPKMORRJHw8QfYn/gt4gjSWMu2ZBeM9gtHLhJE+LQKadNbsBkMogqha71CLTbZBvgxhqUGiBCf70M8yBpUsfO4QjQwNUhrBGG72223u+23EmugLsTeiW2bHr+/dxztJw123ew2tbr3TYXNgKBYGCNzXBeVl3o6of3oo+8QI4pRKnwI1jdXXF0NBo7vRyISdQ0gQp7Bsg27IvHrLn3fiVV/dWFdS+xEUSSEMNmTRAT9AjgjfmxHKAgSMAgov2dVJa6QG91UrtPqJvpEUIAywi5f0ABN3fXJAUZfdis5twmnwEwcY+qdzgbnAskB5euei7D5MjLAmw2aRCd2jLnabvGnObfOk1bIx7FkffjJOJ0QNFFDT2lBuixWsaiKFJtPKrUK0NJEYtYnqmjEZPGd1fN4AjDVL5pM2GXavwhQ4tykxlT1lUo9Q301Xu8Ml7RarYNjbvyUsW3tD6GnNGH6YMfrpUSti8ybLknTJ2M78f1egY5iUhMuX8+8h1Fy1Wt2z5Oxfyl9X4vwUHFNuBve+HaPMhU8l1LOSid2CClxyZikDenNfdMaaDR4UXVgvIe+wqWejCuH85cAeFKPqqObH2sRDhhnG0OozQFWYLWkvNVpv3mSLaX6C5Oiud3aAQjzq6/TuXW3ltPfzKos37q9wznrOgzv/rL+B+APsbI55RuQB+cAAAAASUVORK5CYII=",
@@ -510,7 +1375,7 @@
     "warning": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADAAAAAwCAMAAABg3Am1AAABIFBMVEXfn5yoZAJiKwzhlgLlpAvlVlHHaRqiMBytXVXelAfkmwDPLiyeXADv57KpYwC7mYz52kI7BADKg2/bYwhqUADJfQCyh3h6QgB3AgK/vwAAAP9VAFWZMwD2wBT////d0swAAADTFAr3twLHCQT8xwT91RCwZgL95S/v5uPmGQ7sqAH2+fbwJBd9QwD/AACvBAPJciv72jD/fwD//wB9AAD+50z/qgCvFwfQiAGqqgDDdwDp2tfYlgN/fwBZKwA6GQDq4tyuWwCGRQDjmgGsJgZEGQCrVgD9+YaoSQDTiAD8/NH94RyRBAHEdwH78la8cQHUigCoOgCVFQj89Gn7MyKwaAfHeQP2zCTQhQBgLQDuu7ruKiKVJwGITADHewG6dQP9fvYTAAAAYHRSTlP/GBNX3P/3//8snP/E/mb//wn/Dwuc/3T/BAEDBbwB/wD//v/+/v7+///7/v/yAf///gIBAv8D//gD+//6Ai0U///79/8VBv3/rP38/078+s7///7/FTH8jzP////MaCXL081XAAAD3ElEQVR42o2ViVbiShCGm7Ao7o5zZ+bu6U5nhUmGBAwCQZAdUcCNcZ33f4upSgcI96JjeQ5op77+u/6qjkReG27i92Nv7ROybtH7R3wF7wRg62wymcyC0LuAYzn790zXVbaVXUOQNfsnC73hbu9SV601xP8AV87OdnPDkl4AEevIDX4B2F4i1csNLyFbVc/5QD75BZCAAw2H17rOVQzrTu6+CdjuEQhcl2bjvsZV+Jkk3DeBY3lLx/21K+pnVM65dQFrrwOud8d6PV1n7cebvG8hkUq43uvACQhAfqFJb/J52oR8zr6v1k1W85P8uqTrNf8GgEdaRqL1w3NfAWxPSulgKO8/5k3TzJtThhKDlSrISsVJDv3Vy34+TQjJmLQiJOL9jgGee2thv/jUTOcw0mbb4gwkiusBsFS9hGZVqPmQMwwjR0ysm61aS2JDdMf0AjS3/TgHFLNd44yxyV/BGuDkj61zHCCN3pgkAvJKH/KZ9bK0liwPdMF0GIaan89HwAeFmn4ZJWq3nv1foAuW6uBJny6ATYdSZYoS7LdFFSTWMxDgYCkAaQEoFCQqocSie2Q+RGAp5LOpuQAMBKjStlBiMSBkXsF3FQ80RoE5sIEAdTQEWgk7iAFgaShgPYGAadJtw2gYVQEo7RoSg+gmkaiCQSjQ9HGIIuBfPwSo0hQSgiAiP7SU165MBCjdrgKw6wiA+jVhlDsHbFdKqXhZ+gqeB6NqVA0yB0T3Whdh3SSs+IXhgcq+GeUrJNfIEYdG4ZeRmEiuAOzgtoUCbIPmowxlY3//00YEKKGExcQMktBSjgKaY863pMroyxeHCpcUhToVZlls0vU8AFzvh3UeWkoXgJJ+qJLtsG9IgKKFEi/yEQDe3FInlo/3x9iOsiGgeyBR7no2OYGenYeW0uWBSA5swmlVRFDnKZJIEPfPCbxDOTtzlvnKg9FooK9zQEgwVr61ibwXDkV5tMwPFapVY9NRlsBTCyX2oIYBXxXAx23SaDT2r2KA4owRyHwkiTLHJk+XJ0LoavPT5siZlyyc5QCMEwDg24rX4rvBfqPRyHHia+0DuEgtDYBKC19vaurbamQyGS2z/PPDbgmmo6x9JIc7IAG/z0pRHBwUVkLXdVi91vEFVdmBovcq4aHYq4EnDv8fsYoGLgWHO+NK7c1koTRLVbSdYkACWXrWVqKprY1mU3uW5IDItix9fv569hXjTHzFIlwRy8+fJUjG+wDXQqrXTzuder1+f39fr3cOTyE6sHRav4dPSZI6px1IK0Z3uiu/K6TYe8kuFm0bPkTYso0BS3IxKMLDAJ+KzJ9C5lwRIYYLVQAAAABJRU5ErkJggg=="
   });
 
-  // userscript/src/icons.mjs
+  // userscript/src/ui/icons.mjs
   function hasIcon(name) {
     return Object.hasOwn(ICON_DATA, name);
   }
@@ -536,7 +1401,7 @@
     return img;
   }
 
-  // userscript/src/theme.mjs
+  // userscript/src/ui/theme.mjs
   var TOKENS = {
     plate: "#1b1d1f",
     sunken: "#141618",
@@ -1232,7 +2097,7 @@ ${litTiers} {
     return style;
   }
 
-  // userscript/src/indicator.mjs
+  // userscript/src/ui/chip-states.mjs
   var STATES = {
     idle: { label: "Sync", tier: "locked", action: "sync", pops: false, icon: "syncing" },
     syncing: { label: "Syncing", tier: "silver", action: "sync", pops: false, icon: "syncing" },
@@ -1268,7 +2133,8 @@ ${litTiers} {
     reload: "click to reload the page, right-click for settings.",
     update: "click to install the update, right-click for settings."
   };
-  var POSITION_KEY = "psnppp.chipPosition";
+
+  // userscript/src/ui/chip-geometry.mjs
   var EDGE_MARGIN = 8;
   var DRAG_THRESHOLD_PX = 4;
   var RESIZE_SETTLE_MS = 120;
@@ -1310,6 +2176,8 @@ ${litTiers} {
     const view = finiteOr(viewWidth, 0);
     return side === "right" ? clampAxis(view, width, view, inset) : clampAxis(-view, width, view, inset);
   }
+
+  // userscript/src/ui/indicator.mjs
   var readPosition = async () => {
     const stored = await GM.getValue(POSITION_KEY, null);
     if (typeof stored === "string") {
@@ -1599,11 +2467,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     };
   }
 
-  // userscript/src/panel.mjs
-  var TABS = [
-    { name: "sync", label: "Sync", icon: "sync-tab" },
-    { name: "backups", label: "Backups", icon: "backups-tab" }
-  ];
+  // userscript/src/ui/panel-text.mjs
   function describeFailure(error, fallback) {
     try {
       const text = typeof error?.message === "string" && error.message ? error.message : String(error);
@@ -1616,7 +2480,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     const date = new Date(at);
     return Number.isNaN(date.getTime()) ? "unknown time" : date.toLocaleString();
   };
-  var countOf = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
+  var countOf2 = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
   function sinceLabel(at, now = Date.now()) {
     if (at == null || !Number.isFinite(Number(at))) return "\u2014";
     const minutes = Math.floor(Math.max(0, now - Number(at)) / 6e4);
@@ -1625,6 +2489,37 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     const hours = Math.floor(minutes / 60);
     return hours < 48 ? `${hours}h` : `${Math.floor(hours / 24)}d`;
   }
+
+  // userscript/src/storage/server-copy.mjs
+  var SERVER_COPY_ID = "server";
+  function parsesToArray(raw) {
+    try {
+      return Array.isArray(JSON.parse(raw));
+    } catch {
+      return false;
+    }
+  }
+  async function restoreServerCopy({ storage, client, saveBackup: saveBackup2, setValue, now = Date.now() }) {
+    const { revision, doc } = await client.getState();
+    const lists = fromDoc(doc);
+    if (lists.length === 0) throw new Error("The server has no lists to restore");
+    const raw = storage.getItem(LISTS_KEY);
+    if (raw != null) {
+      if (parsesToArray(raw)) {
+        await saveBackup2(readSyncable(storage).syncable, now);
+      } else {
+        await setValue(UNREADABLE_KEY, raw);
+      }
+    }
+    writeSyncable(storage, lists);
+    return { revision, lists };
+  }
+
+  // userscript/src/ui/panel.mjs
+  var TABS = [
+    { name: "sync", label: "Sync", icon: "sync-tab" },
+    { name: "backups", label: "Backups", icon: "backups-tab" }
+  ];
   function createSettingsPanel({
     doc = globalThis.document,
     anchor = null,
@@ -1794,7 +2689,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       row.appendChild(makeIcon(doc, entry?.server ? "server-copy" : "daily-backup", "psnppp-ic psnppp-rowic"));
       const main = make("div", "psnppp-rowmain", entry?.server ? "Server copy" : stamp(entry?.at));
       main.appendChild(tag(
-        make("span", "psnppp-rowmeta", entry?.server ? "on your sync server" : countOf(Number(entry?.listCount) || 0, "list")),
+        make("span", "psnppp-rowmeta", entry?.server ? "on your sync server" : countOf2(Number(entry?.listCount) || 0, "list")),
         "backup-count"
       ));
       row.appendChild(main);
@@ -1963,511 +2858,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     return { element, close, showMessage, reposition: position };
   }
 
-  // userscript/src/merger.mjs
-  var TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1e3;
-  var clone = (value) => JSON.parse(JSON.stringify(value));
-  function stableStringify(obj) {
-    if (obj === null || typeof obj !== "object") {
-      return JSON.stringify(obj);
-    }
-    if (Array.isArray(obj)) {
-      return "[" + obj.map((v) => v === void 0 ? "null" : stableStringify(v)).join(",") + "]";
-    }
-    const sorted = Object.keys(obj).filter((k) => obj[k] !== void 0).sort().map((k) => `"${k}":${stableStringify(obj[k])}`);
-    return "{" + sorted.join(",") + "}";
-  }
-  function sameRecord(a, b) {
-    if (a == null || b == null) return false;
-    const { updatedAt: _a, ...left } = a;
-    const { updatedAt: _b, ...right } = b;
-    return stableStringify(left) === stableStringify(right);
-  }
-  function sameOrder(a, b) {
-    return a.length === b.length && a.every((id, i) => id === b[i]);
-  }
-  function stampChanges(base, local, now) {
-    const out = { version: DOC_VERSION, lists: {} };
-    for (const [listId, localList] of Object.entries(local.lists)) {
-      const baseList = base.lists[listId];
-      const node = clone(localList);
-      node.meta.updatedAt = sameRecord(localList.meta, baseList?.meta) ? baseList.meta.updatedAt : now;
-      node.orderUpdatedAt = baseList != null && sameOrder(localList.gameOrder, baseList.gameOrder) ? baseList.orderUpdatedAt : now;
-      for (const [gameId, localGame] of Object.entries(localList.games)) {
-        const baseGame = baseList?.games?.[gameId];
-        node.games[gameId].updatedAt = sameRecord(localGame, baseGame) ? baseGame.updatedAt : now;
-      }
-      node.deletedGames = {};
-      for (const [gameId, timestamp] of Object.entries(baseList?.deletedGames ?? {})) {
-        if (localList.games[gameId] == null) {
-          node.deletedGames[gameId] = timestamp;
-        }
-      }
-      for (const gameId of Object.keys(baseList?.games ?? {})) {
-        if (localList.games[gameId] == null && node.deletedGames[gameId] == null) {
-          node.deletedGames[gameId] = now;
-        }
-      }
-      node.deletedAt = null;
-      out.lists[listId] = node;
-    }
-    for (const [listId, baseList] of Object.entries(base.lists)) {
-      if (local.lists[listId] != null) continue;
-      out.lists[listId] = {
-        meta: clone(baseList.meta),
-        games: {},
-        gameOrder: [],
-        orderUpdatedAt: baseList.orderUpdatedAt,
-        deletedGames: clone(baseList.deletedGames ?? {}),
-        deletedAt: baseList.deletedAt ?? now
-      };
-    }
-    return out;
-  }
-  function mergeTombstones(left = {}, right = {}) {
-    const out = { ...left };
-    for (const [gameId, deletedAt] of Object.entries(right)) {
-      if (out[gameId] == null || deletedAt > out[gameId]) out[gameId] = deletedAt;
-    }
-    return out;
-  }
-  function latestActivity(node) {
-    if (node == null) return 0;
-    let latest = Math.max(node.meta?.updatedAt ?? 0, node.orderUpdatedAt ?? 0);
-    for (const game of Object.values(node.games ?? {})) {
-      if (game.updatedAt > latest) latest = game.updatedAt;
-    }
-    return latest;
-  }
-  function pickNewer(localItem, remoteItem) {
-    const localTs = localItem?.updatedAt ?? 0;
-    const remoteTs = remoteItem?.updatedAt ?? 0;
-    if (localTs !== remoteTs) return localTs > remoteTs ? localItem : remoteItem;
-    return stableStringify(localItem) >= stableStringify(remoteItem) ? localItem : remoteItem;
-  }
-  function pickOrderSource(localNode, remoteNode) {
-    if (localNode.deletedAt != null) return remoteNode;
-    if (remoteNode.deletedAt != null) return localNode;
-    const localTs = localNode.orderUpdatedAt ?? 0;
-    const remoteTs = remoteNode.orderUpdatedAt ?? 0;
-    if (localTs !== remoteTs) return localTs > remoteTs ? localNode : remoteNode;
-    return stableStringify(localNode.gameOrder) >= stableStringify(remoteNode.gameOrder) ? localNode : remoteNode;
-  }
-  function mergeList(localNode, remoteNode) {
-    if (localNode == null) return clone(remoteNode);
-    if (remoteNode == null) return clone(localNode);
-    const deletedAt = Math.max(localNode.deletedAt ?? 0, remoteNode.deletedAt ?? 0);
-    if (deletedAt > 0) {
-      const survivor = localNode.deletedAt != null ? remoteNode : localNode;
-      if (deletedAt > latestActivity(survivor)) {
-        const meta2 = clone(pickNewer(localNode.meta, remoteNode.meta));
-        const deletingNode = localNode.deletedAt != null ? localNode : remoteNode;
-        return {
-          meta: meta2,
-          games: {},
-          gameOrder: [],
-          orderUpdatedAt: deletingNode.orderUpdatedAt ?? 0,
-          deletedGames: mergeTombstones(localNode.deletedGames, remoteNode.deletedGames),
-          deletedAt
-        };
-      }
-    }
-    const meta = clone(pickNewer(localNode.meta, remoteNode.meta));
-    const deletedGames = mergeTombstones(localNode.deletedGames, remoteNode.deletedGames);
-    const games = {};
-    const gameIds = /* @__PURE__ */ new Set([...Object.keys(localNode.games), ...Object.keys(remoteNode.games)]);
-    for (const gameId of gameIds) {
-      const localGame = localNode.games[gameId];
-      const remoteGame = remoteNode.games[gameId];
-      const winner = localGame == null ? remoteGame : remoteGame == null ? localGame : pickNewer(localGame, remoteGame);
-      const tombstone = deletedGames[gameId];
-      if (tombstone != null && tombstone > winner.updatedAt) continue;
-      if (tombstone != null) delete deletedGames[gameId];
-      games[gameId] = clone(winner);
-    }
-    const orderSource = pickOrderSource(localNode, remoteNode);
-    const gameOrder = orderSource.gameOrder.filter((id) => games[id] != null);
-    const seen = new Set(gameOrder);
-    for (const gameId of Object.keys(games)) {
-      if (!seen.has(gameId)) gameOrder.push(gameId);
-    }
-    return {
-      meta,
-      games,
-      gameOrder,
-      orderUpdatedAt: Math.max(localNode.orderUpdatedAt ?? 0, remoteNode.orderUpdatedAt ?? 0),
-      deletedGames,
-      deletedAt: null
-    };
-  }
-  function mergeDoc(base, local, remote, now) {
-    const out = { version: DOC_VERSION, lists: {} };
-    const listIds = /* @__PURE__ */ new Set([...Object.keys(local.lists), ...Object.keys(remote.lists)]);
-    for (const listId of listIds) {
-      out.lists[listId] = mergeList(local.lists[listId], remote.lists[listId]);
-    }
-    return out;
-  }
-  function gcTombstones(doc, now, ttl = TOMBSTONE_TTL_MS) {
-    const out = { version: DOC_VERSION, lists: {} };
-    for (const [listId, node] of Object.entries(doc.lists)) {
-      if (node.deletedAt != null && now - node.deletedAt > ttl) continue;
-      const copy = clone(node);
-      for (const [gameId, deletedAt] of Object.entries(copy.deletedGames)) {
-        if (now - deletedAt > ttl) delete copy.deletedGames[gameId];
-      }
-      out.lists[listId] = copy;
-    }
-    return out;
-  }
-
-  // userscript/src/adopt.mjs
-  var clone2 = (value) => JSON.parse(JSON.stringify(value));
-  var normalize = (name) => String(name ?? "").trim().toLowerCase();
-  function indexByName(doc) {
-    const byName = /* @__PURE__ */ new Map();
-    for (const [listId, node] of Object.entries(doc.lists)) {
-      if (node.deletedAt != null) continue;
-      const key = normalize(node.meta?.name);
-      if (!byName.has(key)) byName.set(key, []);
-      byName.get(key).push(listId);
-    }
-    return byName;
-  }
-  function planAdoptions(localDoc, remoteDoc) {
-    const remoteByName = indexByName(remoteDoc);
-    const localByName = indexByName(localDoc);
-    const adoptions = [];
-    for (const [key, localIds] of localByName) {
-      const remoteIds = remoteByName.get(key);
-      if (localIds.length !== 1 || remoteIds == null || remoteIds.length !== 1) continue;
-      const localId = localIds[0];
-      const remoteId = remoteIds[0];
-      if (localId === remoteId) continue;
-      if (localDoc.lists[remoteId] != null) continue;
-      if (remoteDoc.lists[localId] != null) continue;
-      adoptions.push({ localId, remoteId, name: localDoc.lists[localId].meta.name });
-    }
-    return adoptions;
-  }
-  function applyAdoptions(localDoc, adoptions) {
-    if (adoptions.length === 0) return localDoc;
-    const rename = new Map(adoptions.map((a) => [a.localId, a.remoteId]));
-    for (const { remoteId } of adoptions) {
-      if (localDoc.lists[remoteId] != null && !rename.has(remoteId)) {
-        throw new Error(`Collision: remoteId "${remoteId}" already exists in local and is not being renamed`);
-      }
-    }
-    const out = { version: localDoc.version, lists: {} };
-    for (const [listId, node] of Object.entries(localDoc.lists)) {
-      const newId = rename.get(listId) ?? listId;
-      out.lists[newId] = clone2(node);
-    }
-    return out;
-  }
-  var SCRIPT_STATE_KEY = "psnpp-scriptstate";
-  var ACTIVE_LIST_FIELD = "lastActiveGameList";
-  function repointActiveList(storage, adoptions) {
-    if (!Array.isArray(adoptions) || adoptions.length === 0) return false;
-    try {
-      const raw = storage.getItem(SCRIPT_STATE_KEY);
-      if (raw == null) return false;
-      const state = JSON.parse(raw);
-      if (state == null || typeof state !== "object" || Array.isArray(state)) return false;
-      const current = state[ACTIVE_LIST_FIELD];
-      if (typeof current !== "string" || current === "") return false;
-      const renamed = adoptions.find((a) => a.localId === current);
-      if (renamed == null) return false;
-      state[ACTIVE_LIST_FIELD] = renamed.remoteId;
-      storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  function reconcileActiveList(storage, idsBefore, idsAfter) {
-    try {
-      const before = new Set(idsBefore ?? []);
-      const after = new Set(idsAfter ?? []);
-      const raw = storage.getItem(SCRIPT_STATE_KEY);
-      if (raw == null) return null;
-      const state = JSON.parse(raw);
-      if (state == null || typeof state !== "object" || Array.isArray(state)) return null;
-      const current = state[ACTIVE_LIST_FIELD];
-      if (typeof current !== "string" || current === "") return null;
-      if (after.has(current)) return null;
-      if (!before.has(current)) return null;
-      const survivor = (idsAfter ?? [])[0] ?? null;
-      if (survivor == null) return null;
-      state[ACTIVE_LIST_FIELD] = survivor;
-      storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));
-      return { from: current, to: survivor };
-    } catch {
-      return null;
-    }
-  }
-
-  // userscript/src/sync-cycle.mjs
-  var DEFAULT_MAX_ATTEMPTS = 3;
-  function fingerprint(lists) {
-    return JSON.stringify([...lists].sort((a, b) => String(a.id).localeCompare(String(b.id))));
-  }
-  function stableStringify2(value) {
-    if (value === null || typeof value !== "object") {
-      return JSON.stringify(value);
-    }
-    if (Array.isArray(value)) {
-      return "[" + value.map((v) => v === void 0 ? "null" : stableStringify2(v)).join(",") + "]";
-    }
-    const entries = Object.keys(value).filter((key) => value[key] !== void 0).sort().map((key) => `"${key}":${stableStringify2(value[key])}`);
-    return "{" + entries.join(",") + "}";
-  }
-  function sameDoc(left, right) {
-    return stableStringify2(left) === stableStringify2(right);
-  }
-  var ZERO_DELTA = {
-    listsAdded: 0,
-    listsRemoved: 0,
-    gamesAdded: 0,
-    gamesRemoved: 0,
-    listsLinked: 0
-  };
-  var NAMED_GAME_LIMIT = 20;
-  var zeroDelta = () => ({ ...ZERO_DELTA, addedGames: [], removedGames: [] });
-  function summarizeDelta(before, after, renames) {
-    const gameIds = (list) => new Set((list.games ?? []).map((g) => String(g.id)));
-    const titlesById = (list) => new Map(
-      (list.games ?? []).map((g) => [String(g.id), typeof g.title === "string" ? g.title : ""])
-    );
-    const beforeById = new Map(before.map((l) => [renames.get(String(l.id)) ?? String(l.id), l]));
-    const afterById = new Map(after.map((l) => [String(l.id), l]));
-    const delta = { ...ZERO_DELTA, listsLinked: renames.size, addedGames: [], removedGames: [] };
-    const note = (bucket, title, listName) => {
-      if (bucket.length >= NAMED_GAME_LIMIT || !title) return;
-      bucket.push({ title, list: listName });
-    };
-    const nameOf = (list) => typeof list.name === "string" && list.name ? list.name : "a list";
-    for (const [listId, list] of afterById) {
-      const previous = beforeById.get(listId);
-      const titles = titlesById(list);
-      const listName = nameOf(list);
-      if (previous == null) {
-        delta.listsAdded += 1;
-        delta.gamesAdded += titles.size;
-        for (const [, title] of titles) note(delta.addedGames, title, listName);
-        continue;
-      }
-      const had = gameIds(previous);
-      const hadTitles = titlesById(previous);
-      for (const gameId of titles.keys()) {
-        if (had.has(gameId)) continue;
-        delta.gamesAdded += 1;
-        note(delta.addedGames, titles.get(gameId), listName);
-      }
-      for (const gameId of had) {
-        if (titles.has(gameId)) continue;
-        delta.gamesRemoved += 1;
-        note(delta.removedGames, hadTitles.get(gameId), listName);
-      }
-    }
-    for (const [listId, list] of beforeById) {
-      if (afterById.has(listId)) continue;
-      delta.listsRemoved += 1;
-      delta.gamesRemoved += gameIds(list).size;
-      for (const [, title] of titlesById(list)) note(delta.removedGames, title, nameOf(list));
-    }
-    return delta;
-  }
-  function dropLists(doc, ids) {
-    if (ids.size === 0) return doc;
-    const out = { version: doc.version, lists: {} };
-    for (const [listId, node] of Object.entries(doc.lists)) {
-      if (!ids.has(listId)) out.lists[listId] = node;
-    }
-    return out;
-  }
-  function readSnapshot(storage) {
-    const raw = storage.getItem(LISTS_KEY);
-    const { syncable, remote } = readSyncable(storage);
-    return { raw, syncable, remote, corrupt: looksCorrupt(raw, syncable, remote) };
-  }
-  function looksCorrupt(raw, syncable, remote) {
-    if (raw == null) return false;
-    let parsed;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return true;
-    }
-    if (!Array.isArray(parsed)) return true;
-    if (parsed.length !== syncable.length + remote.length) return true;
-    return syncable.some((l) => l.id == null) || remote.some((l) => l.id == null);
-  }
-  async function runSyncCycle({
-    storage,
-    client,
-    loadBase: loadBase2,
-    saveBase: saveBase2,
-    saveBackup: saveBackup2,
-    confirmAdoptions: confirmAdoptions2,
-    now = Date.now(),
-    maxAttempts = DEFAULT_MAX_ATTEMPTS
-  }) {
-    const base = await loadBase2() ?? emptyDoc();
-    let remote = await client.getState();
-    const adoptions = planAdoptions(toDoc(readSyncable(storage).syncable), remote.doc);
-    const adopt = adoptions.length > 0 && await confirmAdoptions2(adoptions);
-    const renames = new Map(adopt ? adoptions.map((a) => [String(a.localId), String(a.remoteId)]) : []);
-    let pushed = false;
-    let activeListRepair = null;
-    for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
-      const snapshot = readSnapshot(storage);
-      if (snapshot.raw == null && Object.values(base.lists).some((n) => n.deletedAt == null)) {
-        return { status: "corrupt", reason: "missing", revision: remote.revision, changed: false, delta: zeroDelta() };
-      }
-      if (snapshot.corrupt) {
-        return {
-          status: "corrupt",
-          reason: "unreadable",
-          revision: remote.revision,
-          changed: false,
-          delta: zeroDelta()
-        };
-      }
-      const frozenIds = new Set(snapshot.remote.map((l) => l.id));
-      const workingBase = dropLists(base, frozenIds);
-      const rawLocalDoc = toDoc(snapshot.syncable);
-      const localDoc = adopt ? applyAdoptions(rawLocalDoc, adoptions) : rawLocalDoc;
-      const stamped = stampChanges(workingBase, localDoc, now);
-      const merged = gcTombstones(mergeDoc(workingBase, stamped, remote.doc, now), now);
-      const mergedLists = fromDoc(dropLists(merged, frozenIds));
-      const currentLists = snapshot.syncable;
-      const changed = fingerprint(fromDoc(toDoc(currentLists))) !== fingerprint(mergedLists);
-      const delta = changed ? summarizeDelta(currentLists, mergedLists, renames) : zeroDelta();
-      const localDelta = summarizeDelta(fromDoc(workingBase), currentLists, /* @__PURE__ */ new Map());
-      let settledRevision = remote.revision;
-      if (!sameDoc(merged, remote.doc)) {
-        const result = await client.putState(remote.revision, merged);
-        if (!result.ok) {
-          remote = { revision: result.revision, doc: result.doc };
-          continue;
-        }
-        settledRevision = result.revision;
-        pushed = true;
-        remote = { revision: settledRevision, doc: merged };
-      }
-      if (storage.getItem(LISTS_KEY) !== snapshot.raw) {
-        if (pushed && attempt < maxAttempts) continue;
-        return { status: "synced", revision: settledRevision, changed: false, delta: zeroDelta() };
-      }
-      const deletedLocally = localDelta.gamesRemoved > 0 || localDelta.listsRemoved > 0;
-      if (changed) {
-        const removesLocalContent = delta.gamesRemoved > 0 || delta.listsRemoved > 0;
-        await saveBackup2(
-          deletedLocally ? fromDoc(workingBase) : currentLists,
-          now,
-          { force: removesLocalContent || deletedLocally }
-        );
-        if (storage.getItem(LISTS_KEY) !== snapshot.raw) {
-          if (pushed && attempt < maxAttempts) continue;
-          return { status: "synced", revision: settledRevision, changed: false, delta: zeroDelta() };
-        }
-        const idsBefore = currentLists.map((l) => String(l.id));
-        writeSyncable(storage, mergedLists);
-        if (adopt) repointActiveList(storage, adoptions);
-        activeListRepair = reconcileActiveList(
-          storage,
-          idsBefore,
-          mergedLists.map((l) => String(l.id))
-        );
-      }
-      await saveBase2(dropLists(merged, frozenIds));
-      return { status: "synced", revision: settledRevision, changed, delta, localDelta, activeListRepair };
-    }
-    return { status: "conflict", revision: remote.revision, changed: false, delta: zeroDelta() };
-  }
-
-  // userscript/src/migrate.mjs
-  var OLD_DEFAULT_ENDPOINT = "https://trippixn.com/api/psnp-sync";
-  var OLD_PREFIX = "psnpsync.";
-  var NEW_PREFIX = "psnppp.";
-  var COPIED_SUFFIXES = ["endpoint", "key", "base"];
-  var OLD_BACKUP_PREFIX = `${OLD_PREFIX}backup.`;
-  var NEW_BACKUP_PREFIX = `${NEW_PREFIX}backup.`;
-  var OLD_INDEX_KEY = `${OLD_PREFIX}backups`;
-  var NEW_INDEX_KEY = `${NEW_PREFIX}backups`;
-  var NEW_ENDPOINT_KEY = `${NEW_PREFIX}endpoint`;
-  var read = async (key) => GM.getValue(key, null);
-  async function moveKey(oldKey, newKey) {
-    const oldValue = await read(oldKey);
-    if (oldValue == null) return false;
-    if (await read(newKey) == null) await GM.setValue(newKey, oldValue);
-    await GM.deleteValue(oldKey);
-    return true;
-  }
-  async function migrateBackups() {
-    const oldIndex = await read(OLD_INDEX_KEY);
-    if (!Array.isArray(oldIndex)) return 0;
-    if (await read(NEW_INDEX_KEY) != null) return 0;
-    const newIndex = [];
-    const oldBlobKeys = [];
-    let moved = 0;
-    for (const entry of oldIndex) {
-      if (entry == null || typeof entry.id !== "string" || !entry.id.startsWith(OLD_BACKUP_PREFIX)) {
-        newIndex.push(entry);
-        continue;
-      }
-      const newId = NEW_BACKUP_PREFIX + entry.id.slice(OLD_BACKUP_PREFIX.length);
-      const blob = await read(entry.id);
-      if (blob != null) {
-        await GM.setValue(newId, blob);
-        oldBlobKeys.push(entry.id);
-        moved += 1;
-      }
-      newIndex.push({ ...entry, id: newId });
-    }
-    await GM.setValue(NEW_INDEX_KEY, newIndex);
-    for (const key of oldBlobKeys) await GM.deleteValue(key);
-    await GM.deleteValue(OLD_INDEX_KEY);
-    return moved;
-  }
-  async function rewriteDefaultEndpoint() {
-    const current = await read(NEW_ENDPOINT_KEY);
-    if (current == null) return false;
-    if (current !== OLD_DEFAULT_ENDPOINT && current !== `${OLD_DEFAULT_ENDPOINT}/`) return false;
-    await GM.setValue(NEW_ENDPOINT_KEY, DEFAULT_ENDPOINT);
-    return true;
-  }
-  async function migrateGmStorage() {
-    let keys = 0;
-    for (const suffix of COPIED_SUFFIXES) {
-      if (await moveKey(OLD_PREFIX + suffix, NEW_PREFIX + suffix)) keys += 1;
-    }
-    const blobs = await migrateBackups();
-    const endpointRewritten = await rewriteDefaultEndpoint();
-    const reaped = await reapRetiredKeys();
-    return { keys, blobs, endpointRewritten, reaped };
-  }
-  var RETIRED_KEYS = [
-    // The panel's Log tab, removed 2026-08-10. Sync activity goes to the Discord
-    // webhook now (treelog.mjs), and keeping a second copy on the device was the
-    // duplication the owner asked to end.
-    `${NEW_PREFIX}history`
-  ];
-  async function reapRetiredKeys() {
-    let reaped = 0;
-    for (const key of RETIRED_KEYS) {
-      try {
-        if (await GM.getValue(key, null) == null) continue;
-        await GM.deleteValue(key);
-        reaped += 1;
-      } catch (error) {
-        console.error(`[psnppp] could not reap the retired key ${key}:`, error);
-      }
-    }
-    return reaped;
-  }
-
-  // userscript/src/update-check.mjs
+  // userscript/src/ui/update-check.mjs
   var THROTTLE_MS = 30 * 60 * 1e3;
   var REQUEST_TIMEOUT_MS2 = 8e3;
   function parseVersion(metaText) {
@@ -2527,195 +2918,16 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     }
     return result;
   }
-
-  // userscript/src/compat.mjs
-  var SCRIPT_STATE_KEY2 = "psnpp-scriptstate";
-  var isIdentity = (value) => typeof value === "string" || typeof value === "number";
-  var isPlainObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
-  function readRaw(storage, key) {
-    try {
-      const raw = storage?.getItem?.(key);
-      return typeof raw === "string" ? raw : null;
-    } catch {
-      return null;
-    }
-  }
-  function readPsnpPlusVersion(storage) {
-    const raw = readRaw(storage, SCRIPT_STATE_KEY2);
-    if (raw == null) return null;
-    try {
-      const state = JSON.parse(raw);
-      if (!isPlainObject(state)) return null;
-      const version = state.version;
-      return typeof version === "string" && version !== "" ? version : null;
-    } catch {
-      return null;
-    }
-  }
-  var REASONS = {
-    "list-id": "a list whose id is no longer a plain value",
-    "list-url": "a list whose feed url is no longer plain text",
-    "games-not-array": "a list whose games are no longer stored as a list",
-    "game-not-object": "a game entry that is no longer a record",
-    "game-id": "a game with no usable id",
-    "game-updated-at": "a game carrying a new updatedAt field, which PSNP++ uses for its own bookkeeping",
-    "list-name": "lists that no longer carry a name"
-  };
-  var compatible = (version) => ({ ok: true, code: null, reason: null, version });
-  var incompatible = (code, version) => ({ ok: false, code, reason: REASONS[code], version });
-  var DEFER = Symbol("defer");
-  var REMOTE = Symbol("remote");
-  function checkList(list) {
-    if (list.id == null) return DEFER;
-    const url = list.url;
-    if (url != null && typeof url !== "string") return "list-url";
-    if (isRemoteList(list)) return REMOTE;
-    if (!isIdentity(list.id)) return "list-id";
-    const games = list.games;
-    if (games == null) return null;
-    if (!Array.isArray(games)) return "games-not-array";
-    for (const game of games) {
-      if (!isPlainObject(game)) return "game-not-object";
-      if (!isIdentity(game.id)) return "game-id";
-      if (Object.hasOwn(game, "updatedAt")) return "game-updated-at";
-    }
-    return null;
-  }
-  function checkPsnpPlusCompat(storage) {
-    const version = readPsnpPlusVersion(storage);
-    try {
-      const raw = readRaw(storage, LISTS_KEY);
-      if (raw == null) return compatible(version);
-      let parsed;
-      try {
-        parsed = JSON.parse(raw);
-      } catch {
-        return compatible(version);
-      }
-      if (!Array.isArray(parsed)) return compatible(version);
-      const lists = parsed.filter(isPlainObject);
-      let syncable = 0;
-      let named = 0;
-      for (const list of lists) {
-        const verdict = checkList(list);
-        if (verdict === DEFER || verdict === REMOTE) continue;
-        if (verdict !== null) return incompatible(verdict, version);
-        syncable += 1;
-        if (Object.hasOwn(list, "name")) named += 1;
-      }
-      if (syncable > 0 && named === 0) return incompatible("list-name", version);
-      return compatible(version);
-    } catch (error) {
-      console.error("[psnppp] compatibility check failed:", error);
-      return compatible(version);
-    }
-  }
-  function describeIncompatibility(result) {
-    const version = typeof result?.version === "string" && result.version !== "" ? ` v${result.version}` : "";
-    const reason = typeof result?.reason === "string" && result.reason !== "" ? ` \u2014 ${result.reason}` : "";
-    return `PSNP+${version} has changed how it saves your lists${reason}. PSNP++ has paused syncing: nothing was uploaded and nothing on this device was changed, so your lists are untouched. Syncing resumes once PSNP++ understands the new format.`;
-  }
-
-  // userscript/src/storage-guard.mjs
-  var guarded = /* @__PURE__ */ new WeakMap();
-  var approximateBytes = (value) => {
-    try {
-      return String(value ?? "").length;
-    } catch {
-      return 0;
-    }
-  };
-  function isQuotaError(error) {
-    if (error == null) return false;
-    const name = typeof error.name === "string" ? error.name : "";
-    const code = error.code;
-    return name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" || code === 22 || code === 1014;
-  }
-  function describeStorageFailure({ key, error, bytes }) {
-    const where = key ? `"${key}"` : "a value";
-    return isQuotaError(error) ? `Browser storage is full \u2014 could not save ${where} (${bytes} bytes). Clearing site data for psnprofiles.com will free it.` : `Could not save ${where} to browser storage: ${error?.message ?? "unknown error"}.`;
-  }
-  function installStorageGuard(storage, { onFailure = () => {
-  } } = {}) {
-    if (storage == null) return () => {
-    };
-    const already = guarded.get(storage);
-    if (already) return already;
-    const original = {
-      setItem: storage.setItem,
-      removeItem: storage.removeItem
-    };
-    const report = (key, error, bytes) => {
-      try {
-        onFailure({ key, error, bytes });
-      } catch (reportError) {
-        console.error("[psnppp] the storage reporter itself failed:", reportError);
-      }
-    };
-    const guard = (name, computeBytes) => function guardedWrite(key, value) {
-      try {
-        return original[name].call(storage, key, value);
-      } catch (error) {
-        report(key, error, computeBytes(value));
-        throw error;
-      }
-    };
-    const wrappedSet = guard("setItem", approximateBytes);
-    const wrappedRemove = guard("removeItem", () => 0);
-    storage.setItem = wrappedSet;
-    storage.removeItem = wrappedRemove;
-    const uninstall = () => {
-      if (storage.setItem === wrappedSet) storage.setItem = original.setItem;
-      if (storage.removeItem === wrappedRemove) storage.removeItem = original.removeItem;
-      guarded.delete(storage);
-    };
-    guarded.set(storage, uninstall);
-    return uninstall;
-  }
-
-  // userscript/src/main.mjs
-  var STARTUP_LOG_KEY = "psnppp.lastStartupLog";
-  var STARTUP_LOG_INTERVAL_MS = 6 * 60 * 60 * 1e3;
-  var RESTORE_LOG_WAIT_MS = 1500;
-  var BASE_KEY = "psnppp.base";
-  var CHANGE_DEBOUNCE_MS = 3e3;
-  var PSNP_PLUS_VERSION_KEY = "psnppp.psnpPlusVersion";
   var UPDATE_META_URL = "https://trippixn.com/psnppp.meta.js";
   var UPDATE_INSTALL_URL = "https://trippixn.com/psnppp.user.js";
-  var UPDATE_STATE_KEY = "psnppp.updateCheck";
   var loadUpdateState = () => GM.getValue(UPDATE_STATE_KEY, null);
   var saveUpdateState = (state) => GM.setValue(UPDATE_STATE_KEY, state);
-  async function recordPsnpPlusVersion(version) {
-    if (typeof version !== "string" || version === "") return;
-    try {
-      const seen = await GM.getValue(PSNP_PLUS_VERSION_KEY, null);
-      if (seen === version) return;
-      await GM.setValue(PSNP_PLUS_VERSION_KEY, version);
-      if (seen != null) {
-        console.info(`[psnppp] PSNP+ changed version: ${seen} -> ${version}`);
-      }
-    } catch (error) {
-      console.error("[psnppp] could not record the PSNP+ version:", error);
-    }
-  }
   function currentScriptVersion() {
     return typeof GM_info !== "undefined" && GM_info?.script?.version || null;
   }
-  var loadBase = async () => {
-    const raw = await GM.getValue(BASE_KEY, null);
-    if (raw == null) return emptyDoc();
-    let parsed;
-    try {
-      parsed = JSON.parse(raw);
-    } catch {
-      return emptyDoc();
-    }
-    if (parsed == null || typeof parsed.lists !== "object" || parsed.lists === null || Array.isArray(parsed.lists)) {
-      return emptyDoc();
-    }
-    return parsed;
-  };
-  var saveBase = async (doc) => GM.setValue(BASE_KEY, JSON.stringify(doc));
+
+  // userscript/src/ui/settings.mjs
+  var RESTORE_LOG_WAIT_MS = 1500;
   async function confirmAdoptions(adoptions) {
     const names = adoptions.map((a) => `\u2022 ${a.name}`).join("\n");
     return window.confirm(
@@ -2873,168 +3085,6 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
     }
     await sync();
   }
-  var countOf2 = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
-  function describeDelta(delta) {
-    if (delta == null) return "lists updated";
-    const parts = [];
-    if (delta.gamesAdded > 0) parts.push(`+${countOf2(delta.gamesAdded, "game")}`);
-    if (delta.gamesRemoved > 0) parts.push(`-${countOf2(delta.gamesRemoved, "game")}`);
-    if (delta.listsAdded > 0) parts.push(`+${countOf2(delta.listsAdded, "list")}`);
-    if (delta.listsRemoved > 0) parts.push(`-${countOf2(delta.listsRemoved, "list")}`);
-    if (delta.listsLinked > 0) parts.push(`${countOf2(delta.listsLinked, "list")} linked`);
-    return parts.length > 0 ? parts.join(", ") : "lists updated";
-  }
-  function describeSyncResult(result) {
-    if (result.status === "synced") {
-      return result.changed ? {
-        state: "reload",
-        detail: `Revision ${result.revision} \u2014 ${describeDelta(result.delta)} \u2014 reload the page to see your updated lists`
-      } : { state: "synced", detail: `Revision ${result.revision}` };
-    }
-    if (result.status === "corrupt" && result.reason === "missing") {
-      return {
-        state: "halted",
-        detail: "This device has no saved lists any more (cleared?) \u2014 nothing was synced. Right-click, open Backups and restore the Server copy."
-      };
-    }
-    if (result.status === "corrupt") {
-      return {
-        state: "halted",
-        detail: "Your PSNP+ list data looks unreadable \u2014 nothing was synced. Right-click to restore a backup."
-      };
-    }
-    return { state: "conflict", detail: "Could not settle \u2014 try again" };
-  }
-  function createIndicatorPainter(setState) {
-    let awaitingReload = false;
-    let reloadDetail = "";
-    let updateAvailable = false;
-    let updateDetail = "";
-    let saveFailed = false;
-    let storageDetail = "";
-    return (state, detail = "") => {
-      if (state === "reload") {
-        awaitingReload = true;
-        reloadDetail = detail;
-      }
-      if (state === "update") {
-        updateAvailable = true;
-        updateDetail = detail;
-      }
-      if (state === "storage") {
-        saveFailed = true;
-        storageDetail = detail;
-      }
-      if (saveFailed && state !== "storage") {
-        setState("storage", storageDetail);
-        return;
-      }
-      if (awaitingReload && (state === "synced" || state === "syncing" || state === "update")) {
-        setState("reload", reloadDetail);
-        return;
-      }
-      if (updateAvailable && (state === "synced" || state === "syncing")) {
-        setState("update", updateDetail);
-        return;
-      }
-      setState(state, detail);
-    };
-  }
-  var INSECURE_ENDPOINT_WARNING = "WARNING: this endpoint is not https, so your sync key is sent unencrypted. Right-click the chip and change it on the Sync tab.";
-  function decorateDetail(detail, endpoint) {
-    const lines = [];
-    if (!isAllowedEndpoint(endpoint)) lines.push(INSECURE_ENDPOINT_WARNING);
-    if (detail) lines.push(detail);
-    return lines.join("\n");
-  }
-  var gameRows = (named) => (named ?? []).map((g) => ["Game", `${g.title} (${g.list})`]);
-  function deltaIsEmpty(d) {
-    if (d == null) return true;
-    return !(d.gamesAdded || d.gamesRemoved || d.listsAdded || d.listsRemoved || d.listsLinked);
-  }
-  function shouldLogCycle(result) {
-    if (result == null || result.status !== "synced") return false;
-    return result.changed === true || !deltaIsEmpty(result.localDelta);
-  }
-  function logCycle(log, result) {
-    const local = result.localDelta ?? {};
-    const received = result.delta ?? {};
-    log("Sync Completed", [
-      ["Revision", result.revision],
-      ["You changed", deltaIsEmpty(local) ? "nothing" : describeDelta(local)],
-      ["Received", deltaIsEmpty(received) ? "nothing" : describeDelta(received)]
-    ], "\u{1F504}");
-    if (local.gamesAdded > 0) {
-      log("Games Added", [["Count", local.gamesAdded], ...gameRows(local.addedGames)], "\u2795");
-    }
-    if (local.gamesRemoved > 0) {
-      log("Games Removed", [["Count", local.gamesRemoved], ...gameRows(local.removedGames)], "\u2796");
-    }
-    if (local.listsAdded > 0 || local.listsRemoved > 0) {
-      log("Lists Changed", [
-        ["Added", local.listsAdded ?? 0],
-        ["Removed", local.listsRemoved ?? 0]
-      ], "\u{1F4CB}");
-    }
-    if (result.activeListRepair) {
-      log("Active List Repaired", [
-        ["Reason", "our write removed the list PSNP+ had bookmarked"],
-        ["Was", result.activeListRepair.from],
-        ["Now", result.activeListRepair.to]
-      ], "\u26A0\uFE0F");
-    }
-    if (!deltaIsEmpty(received)) {
-      log("Received From Another Device", [
-        ["Summary", describeDelta(received)],
-        ...gameRows(received.addedGames),
-        ...gameRows(received.removedGames).map(([, v]) => ["Removed", v])
-      ], "\u{1F4E5}");
-    }
-  }
-  function countGames(lists) {
-    return (lists ?? []).reduce((n, list) => n + (Array.isArray(list?.games) ? list.games.length : 0), 0);
-  }
-  function restoreLogRows(id, restored) {
-    const at = Number(String(id).split(".").pop());
-    const taken = Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : "unknown";
-    return [
-      ["Backup", id],
-      ["Taken", taken],
-      ["Lists", Array.isArray(restored) ? restored.length : 0],
-      ["Games", countGames(restored)]
-    ];
-  }
-  function outcomeFault(result) {
-    if (result?.status === "conflict") return "conflict";
-    if (result?.status === "corrupt") return `corrupt:${result.reason === "missing" ? "missing" : "unreadable"}`;
-    return null;
-  }
-  function logOutcome(log, result) {
-    if (result?.status === "conflict") {
-      log("Sync Conflicted", [
-        ["Revision", result.revision],
-        ["Attempts", DEFAULT_MAX_ATTEMPTS],
-        ["Reason", "another device kept writing while this one merged"]
-      ], "\u26A0\uFE0F");
-      return;
-    }
-    if (result?.status === "corrupt" && result.reason === "missing") {
-      log("Sync Halted (Lists Gone)", [
-        ["Revision", result.revision],
-        ["Reason", "this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)"],
-        ["Next", "right-click the chip, Backups, restore the Server copy"]
-      ], "\u274C");
-      return;
-    }
-    if (result?.status === "corrupt") {
-      log("Sync Halted (Unreadable Lists)", [
-        ["Revision", result.revision],
-        ["Reason", "the saved lists did not parse"],
-        ["Next", "right-click the chip and restore a backup"]
-      ], "\u274C");
-    }
-  }
-  var LAST_SYNC_KEY = "psnppp.lastSync";
   async function loadStats(storage, getValue) {
     let last = {};
     try {
@@ -3055,30 +3105,9 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
       games: countGames(lists)
     };
   }
-  var HALT_LOG_KEY = "psnppp.haltLogged";
-  async function claimDailyLog(fault, now, { getValue, setValue }) {
-    const stamp2 = `${fault}@${easternDay(now)}`;
-    try {
-      if (await getValue(HALT_LOG_KEY, null) === stamp2) return false;
-      await setValue(HALT_LOG_KEY, stamp2);
-    } catch (error) {
-      console.error("[psnppp] could not read the halt log latch:", error);
-    }
-    return true;
-  }
-  function withBackupLog(save, log) {
-    return async (lists, now, options = {}) => {
-      const id = await save(lists, now, options);
-      if (id != null) {
-        log("Backup Taken", [
-          ["Reason", options.force ? "the merge removes something on this device" : "first merge of the day"],
-          ["Lists", Array.isArray(lists) ? lists.length : 0],
-          ["Games", countGames(lists)]
-        ], "\u{1F4BE}");
-      }
-      return id;
-    };
-  }
+
+  // userscript/src/main.mjs
+  var CHANGE_DEBOUNCE_MS = 3e3;
   async function start() {
     try {
       await migrateGmStorage();
@@ -3139,16 +3168,6 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
     let running = false;
     let pending = false;
     let timer = null;
-    async function shouldLogStartup() {
-      try {
-        const last = Number(await GM.getValue(STARTUP_LOG_KEY, 0)) || 0;
-        if (Date.now() - last < STARTUP_LOG_INTERVAL_MS) return false;
-        await GM.setValue(STARTUP_LOG_KEY, Date.now());
-        return true;
-      } catch {
-        return false;
-      }
-    }
     async function sync() {
       if (running) {
         pending = true;
