@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PSNP++
 // @namespace    psnppp.trippixn
-// @version      2.3.40
+// @version      2.3.41
 // @description  Two-way cross-device sync for your PSNP+ game lists
 // @icon         https://raw.githubusercontent.com/trippixn963/PSNPPlusPlus/main/assets/icon-128.png
 // @author       Trippixn
@@ -23,16 +23,7 @@
 (() => {
   // userscript/src/sync/doc.mjs
   var DOC_VERSION = 1;
-  var META_FIELDS = [
-    "name",
-    "tags",
-    "removeStartedGames",
-    "removeGames",
-    "orderBy",
-    "direction",
-    "note",
-    "timestamp"
-  ];
+  var META_FIELDS = ["name", "tags", "removeStartedGames", "removeGames", "orderBy", "direction", "note", "timestamp"];
   function emptyDoc() {
     return { version: DOC_VERSION, lists: {} };
   }
@@ -114,12 +105,7 @@
       throw new Error(`Unsupported document version: ${doc?.version}`);
     }
   }
-  function createSyncClient({
-    endpoint,
-    key,
-    request = gmRequest,
-    timeoutMs = 15e3
-  }) {
+  function createSyncClient({ endpoint, key, request = gmRequest, timeoutMs = 15e3 }) {
     const base = String(endpoint).replace(/\/+$/, "");
     const headers = { "X-Sync-Key": key, "Content-Type": "application/json" };
     const url = `${base}/state`;
@@ -161,15 +147,7 @@
 
   // userscript/src/logging/treelog.mjs
   var REQUEST_TIMEOUT_MS = 1e4;
-  async function sendTree({
-    endpoint,
-    key,
-    title,
-    items = [],
-    emoji = "\u{1F4E6}",
-    device = "",
-    request = gmRequest
-  }) {
+  async function sendTree({ endpoint, key, title, items = [], emoji = "\u{1F4E6}", device = "", request = gmRequest }) {
     if (!endpoint || !key || !title) return false;
     const rows = device ? [["Device", device], ...items] : items;
     try {
@@ -535,9 +513,7 @@
   var zeroDelta = () => ({ ...ZERO_DELTA, addedGames: [], removedGames: [] });
   function summarizeDelta(before, after, renames) {
     const gameIds = (list) => new Set((list.games ?? []).map((g) => String(g.id)));
-    const titlesById = (list) => new Map(
-      (list.games ?? []).map((g) => [String(g.id), typeof g.title === "string" ? g.title : ""])
-    );
+    const titlesById = (list) => new Map((list.games ?? []).map((g) => [String(g.id), typeof g.title === "string" ? g.title : ""]));
     const beforeById = new Map(before.map((l) => [renames.get(String(l.id)) ?? String(l.id), l]));
     const afterById = new Map(after.map((l) => [String(l.id), l]));
     const delta = { ...ZERO_DELTA, listsLinked: renames.size, addedGames: [], removedGames: [] };
@@ -766,11 +742,9 @@
       const deletedLocally = localDelta.gamesRemoved > 0 || localDelta.listsRemoved > 0;
       if (changed) {
         const removesLocalContent = delta.gamesRemoved > 0 || delta.listsRemoved > 0;
-        await saveBackup2(
-          deletedLocally ? fromDoc(workingBase) : currentLists,
-          now,
-          { force: removesLocalContent || deletedLocally }
-        );
+        await saveBackup2(deletedLocally ? fromDoc(workingBase) : currentLists, now, {
+          force: removesLocalContent || deletedLocally
+        });
         if (storage.getItem(LISTS_KEY) !== snapshot.raw) {
           if (pushed && attempt < maxAttempts) continue;
           return { status: "synced", revision: settledRevision, changed: false, delta: zeroDelta() };
@@ -988,11 +962,15 @@
   function logCycle(log, result) {
     const local = result.localDelta ?? {};
     const received = result.delta ?? {};
-    log("Sync Completed", [
-      ["Revision", result.revision],
-      ["You changed", deltaIsEmpty(local) ? "nothing" : describeDelta(local)],
-      ["Received", deltaIsEmpty(received) ? "nothing" : describeDelta(received)]
-    ], "\u{1F504}");
+    log(
+      "Sync Completed",
+      [
+        ["Revision", result.revision],
+        ["You changed", deltaIsEmpty(local) ? "nothing" : describeDelta(local)],
+        ["Received", deltaIsEmpty(received) ? "nothing" : describeDelta(received)]
+      ],
+      "\u{1F504}"
+    );
     if (local.gamesAdded > 0) {
       log("Games Added", [["Count", local.gamesAdded], ...gameRows(local.addedGames)], "\u2795");
     }
@@ -1000,24 +978,36 @@
       log("Games Removed", [["Count", local.gamesRemoved], ...gameRows(local.removedGames)], "\u2796");
     }
     if (local.listsAdded > 0 || local.listsRemoved > 0) {
-      log("Lists Changed", [
-        ["Added", local.listsAdded ?? 0],
-        ["Removed", local.listsRemoved ?? 0]
-      ], "\u{1F4CB}");
+      log(
+        "Lists Changed",
+        [
+          ["Added", local.listsAdded ?? 0],
+          ["Removed", local.listsRemoved ?? 0]
+        ],
+        "\u{1F4CB}"
+      );
     }
     if (result.activeListRepair) {
-      log("Active List Repaired", [
-        ["Reason", "our write removed the list PSNP+ had bookmarked"],
-        ["Was", result.activeListRepair.from],
-        ["Now", result.activeListRepair.to]
-      ], "\u26A0\uFE0F");
+      log(
+        "Active List Repaired",
+        [
+          ["Reason", "our write removed the list PSNP+ had bookmarked"],
+          ["Was", result.activeListRepair.from],
+          ["Now", result.activeListRepair.to]
+        ],
+        "\u26A0\uFE0F"
+      );
     }
     if (!deltaIsEmpty(received)) {
-      log("Received From Another Device", [
-        ["Summary", describeDelta(received)],
-        ...gameRows(received.addedGames),
-        ...gameRows(received.removedGames).map(([, v]) => ["Removed", v])
-      ], "\u{1F4E5}");
+      log(
+        "Received From Another Device",
+        [
+          ["Summary", describeDelta(received)],
+          ...gameRows(received.addedGames),
+          ...gameRows(received.removedGames).map(([, v]) => ["Removed", v])
+        ],
+        "\u{1F4E5}"
+      );
     }
   }
   function countGames(lists) {
@@ -1040,27 +1030,42 @@
   }
   function logOutcome(log, result) {
     if (result?.status === "conflict") {
-      log("Sync Conflicted", [
-        ["Revision", result.revision],
-        ["Attempts", DEFAULT_MAX_ATTEMPTS],
-        ["Reason", "another device kept writing while this one merged"]
-      ], "\u26A0\uFE0F");
+      log(
+        "Sync Conflicted",
+        [
+          ["Revision", result.revision],
+          ["Attempts", DEFAULT_MAX_ATTEMPTS],
+          ["Reason", "another device kept writing while this one merged"]
+        ],
+        "\u26A0\uFE0F"
+      );
       return;
     }
     if (result?.status === "corrupt" && result.reason === "missing") {
-      log("Sync Halted (Lists Gone)", [
-        ["Revision", result.revision],
-        ["Reason", "this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)"],
-        ["Next", "right-click the chip, Backups, restore the Server copy"]
-      ], "\u274C");
+      log(
+        "Sync Halted (Lists Gone)",
+        [
+          ["Revision", result.revision],
+          [
+            "Reason",
+            "this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)"
+          ],
+          ["Next", "right-click the chip, Backups, restore the Server copy"]
+        ],
+        "\u274C"
+      );
       return;
     }
     if (result?.status === "corrupt") {
-      log("Sync Halted (Unreadable Lists)", [
-        ["Revision", result.revision],
-        ["Reason", "the saved lists did not parse"],
-        ["Next", "right-click the chip and restore a backup"]
-      ], "\u274C");
+      log(
+        "Sync Halted (Unreadable Lists)",
+        [
+          ["Revision", result.revision],
+          ["Reason", "the saved lists did not parse"],
+          ["Next", "right-click the chip and restore a backup"]
+        ],
+        "\u274C"
+      );
     }
   }
   async function claimDailyLog(fault, now, { getValue, setValue }) {
@@ -1077,11 +1082,15 @@
     return async (lists, now, options = {}) => {
       const id = await save(lists, now, options);
       if (id != null) {
-        log("Backup Taken", [
-          ["Reason", options.force ? "the merge removes something on this device" : "first merge of the day"],
-          ["Lists", Array.isArray(lists) ? lists.length : 0],
-          ["Games", countGames(lists)]
-        ], "\u{1F4BE}");
+        log(
+          "Backup Taken",
+          [
+            ["Reason", options.force ? "the merge removes something on this device" : "first merge of the day"],
+            ["Lists", Array.isArray(lists) ? lists.length : 0],
+            ["Games", countGames(lists)]
+          ],
+          "\u{1F4BE}"
+        );
       }
       return id;
     };
@@ -1176,7 +1185,7 @@
   var RETIRED_KEYS = [
     // The panel's Log tab, removed 2026-08-10. Sync activity goes to the Discord
     // webhook now (treelog.mjs), and keeping a second copy on the device was the
-    // duplication the owner asked to end.
+    // duplication this removed.
     RETIRED_HISTORY_KEY
   ];
   async function reapRetiredKeys() {
@@ -1401,7 +1410,7 @@
     return img;
   }
 
-  // userscript/src/ui/theme.mjs
+  // userscript/src/ui/theme-tokens.mjs
   var TOKENS = {
     plate: "#1b1d1f",
     sunken: "#141618",
@@ -1446,8 +1455,8 @@
     data: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
     body: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
   };
-  var STYLE_ID = "psnppp-style";
-  var styled = /* @__PURE__ */ new WeakSet();
+
+  // userscript/src/ui/theme-css-chip.mjs
   var t = TOKENS;
   var tierRules = Object.entries(TIERS).map(
     ([tier, color]) => `
@@ -1455,7 +1464,7 @@
 #${INDICATOR_ID}.psnppp-tier-${tier} .psnppp-label { color: ${tier === LOCKED_TIER ? t.engrave : color}; }`
   ).join("");
   var litTiers = Object.keys(TIERS).filter((tier) => tier !== LOCKED_TIER).map((tier) => `#${INDICATOR_ID}.psnppp-tier-${tier}`).join(",\n");
-  var CSS = `
+  var CHIP_CSS = `
 /* A reset that cannot leak: the universal selector is fenced behind our own
    ids, so it only ever reaches our own descendants. psnprofiles.com sets
    margins, floats and text-shadows on plenty of generic elements, and any of
@@ -1608,7 +1617,11 @@ ${litTiers} {
 }
 
 
-/* ---- the panel --------------------------------------------------------- */
+`;
+
+  // userscript/src/ui/theme-css-panel.mjs
+  var t2 = TOKENS;
+  var PANEL_CSS = `/* ---- the panel --------------------------------------------------------- */
 
 #${PANEL_ID} {
   position: fixed;
@@ -1617,11 +1630,11 @@ ${litTiers} {
   max-width: calc(100vw - ${EDGE_INSET_PX * 2}px);
   max-height: calc(100vh - ${EDGE_INSET_PX * 2}px);
   overflow: auto;
-  background: ${t.plate};
-  border: 1px solid ${t.edge};
+  background: ${t2.plate};
+  border: 1px solid ${t2.edge};
   border-radius: 3px;
   box-shadow: 0 6px 22px rgba(0, 0, 0, .55);
-  color: ${t.engrave};
+  color: ${t2.engrave};
   font-family: ${TYPE.body};
   font-size: 12px;
   line-height: 1.45;
@@ -1633,7 +1646,7 @@ ${litTiers} {
   justify-content: space-between;
   gap: 8px;
   padding: 9px 10px;
-  border-bottom: 1px solid ${t.edge};
+  border-bottom: 1px solid ${t2.edge};
 }
 
 /* The mark, drawn rather than fetched.
@@ -1659,7 +1672,7 @@ ${litTiers} {
   border-radius: 4px;
   background:
     radial-gradient(120% 100% at 22% 8%, rgba(255,255,255,.07), rgba(255,255,255,0) 55%),
-    linear-gradient(158deg, ${t.control} 0%, ${t.plate} 48%, ${t.sunken} 100%);
+    linear-gradient(158deg, ${t2.control} 0%, ${t2.plate} 48%, ${t2.sunken} 100%);
   box-shadow:
     inset 0 0 0 1px rgba(169,214,234,.16),
     inset 0 1px 0 rgba(255,255,255,.05);
@@ -1678,7 +1691,7 @@ ${litTiers} {
   width: 1.8px;
   height: 5.2px;
   border-radius: 1px;
-  background: linear-gradient(180deg, #ffdf72 0%, ${t.gold} 46%, #c8960b 100%);
+  background: linear-gradient(180deg, #ffdf72 0%, ${t2.gold} 46%, #c8960b 100%);
 }
 #${PANEL_ID} .psnppp-mark i::before {
   content: '';
@@ -1717,9 +1730,9 @@ ${litTiers} {
   font-family: ${TYPE.display};
   font-size: 9px;
   letter-spacing: .08em;
-  color: ${t.quiet};
+  color: ${t2.quiet};
   padding: 1px 5px;
-  border: 1px solid ${t.hairline};
+  border: 1px solid ${t2.hairline};
   border-radius: 999px;
   white-space: nowrap;
 }
@@ -1730,7 +1743,7 @@ ${litTiers} {
   align-items: center;
   gap: 6px;
   padding: 8px 10px;
-  border-top: 1px solid ${t.edge};
+  border-top: 1px solid ${t2.edge};
   background: linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,.18) 100%);
 }
 
@@ -1739,9 +1752,9 @@ ${litTiers} {
   align-items: center;
   gap: 5px;
   padding: 4px 8px;
-  border: 1px solid ${t.hairline};
+  border: 1px solid ${t2.hairline};
   border-radius: 5px;
-  background: ${t.control};
+  background: ${t2.control};
   font-family: ${TYPE.display};
   font-size: 9px;
   font-weight: 700;
@@ -1752,13 +1765,13 @@ ${litTiers} {
      cannot beat an author !important, and "a { color: #06c !important }" is an
      ordinary thing for a site to ship. Blue underlined links in a graphite
      footer read as broken, not as different. */
-  color: ${t.engrave} !important;
+  color: ${t2.engrave} !important;
   text-decoration: none !important;
 }
 #${PANEL_ID} .psnppp-link:hover {
-  color: ${t.bright} !important;
-  border-color: ${t.edge};
-  background: ${t.plate};
+  color: ${t2.bright} !important;
+  border-color: ${t2.edge};
+  background: ${t2.plate};
 }
 #${PANEL_ID} .psnppp-link svg { width: 11px; height: 11px; fill: currentColor; display: block; }
 #${PANEL_ID} .psnppp-foot .psnppp-spacer { flex: 1 1 auto; }
@@ -1769,13 +1782,13 @@ ${litTiers} {
   font-weight: 700;
   letter-spacing: .14em;
   text-transform: uppercase;
-  color: ${t.engrave};
+  color: ${t2.engrave};
 }
 
 #${PANEL_ID} .psnppp-tabs {
   display: flex;
   gap: 0;
-  border-bottom: 1px solid ${t.edge};
+  border-bottom: 1px solid ${t2.edge};
 }
 
 #${PANEL_ID} .psnppp-tab {
@@ -1791,17 +1804,17 @@ ${litTiers} {
   letter-spacing: .12em;
   text-transform: uppercase;
   text-align: center;
-  color: ${t.quiet};
+  color: ${t2.quiet};
 }
 
-#${PANEL_ID} .psnppp-tab:hover { color: ${t.engrave}; }
+#${PANEL_ID} .psnppp-tab:hover { color: ${t2.engrave}; }
 
 /* Deliberately NOT gold. Gold is spent once in this panel, on Save \u2014 the one
    control that writes anything. A gold tab underline competed with it and made
    "which tab am I on" look as urgent as "this is the button that commits". */
 #${PANEL_ID} .psnppp-tab[aria-selected="true"] {
-  color: ${t.bright};
-  border-bottom-color: ${t.bright};
+  color: ${t2.bright};
+  border-bottom-color: ${t2.bright};
 }
 
 #${PANEL_ID} .psnppp-pane { padding: 10px; }
@@ -1816,31 +1829,31 @@ ${litTiers} {
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: ${t.quiet};
+  color: ${t2.quiet};
 }
 
 #${PANEL_ID} .psnppp-input {
   display: block;
   width: 100%;
   padding: 6px 7px;
-  background: ${t.sunken};
-  border: 1px solid ${t.edge};
+  background: ${t2.sunken};
+  border: 1px solid ${t2.edge};
   border-radius: 2px;
   font-family: ${TYPE.data};
   font-size: 11px;
   line-height: 1.4;
-  color: ${t.bright};
+  color: ${t2.bright};
 }
 
 #${PANEL_ID} .psnppp-input:focus-visible {
-  outline: 2px solid ${t.platinum};
+  outline: 2px solid ${t2.platinum};
   outline-offset: 1px;
 }
 
 #${PANEL_ID} .psnppp-hint {
   margin-top: 4px;
   font-size: 11px;
-  color: ${t.quiet};
+  color: ${t2.quiet};
 }
 
 #${PANEL_ID} .psnppp-row {
@@ -1849,7 +1862,7 @@ ${litTiers} {
   align-items: center;
   gap: 8px;
   padding: 7px 0;
-  border-top: 1px solid ${t.hairline};
+  border-top: 1px solid ${t2.hairline};
 }
 
 #${PANEL_ID} .psnppp-row:first-child { border-top: 0; }
@@ -1860,19 +1873,19 @@ ${litTiers} {
   font-family: ${TYPE.data};
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: ${t.data};
+  color: ${t2.data};
   overflow-wrap: anywhere;
 }
 
 #${PANEL_ID} .psnppp-rowmeta {
   display: block;
   font-size: 10px;
-  color: ${t.quiet};
+  color: ${t2.quiet};
 }
 
 #${PANEL_ID} .psnppp-empty {
   padding: 4px 0 2px;
-  color: ${t.quiet};
+  color: ${t2.quiet};
 }
 
 #${PANEL_ID} .psnppp-actions {
@@ -1884,8 +1897,8 @@ ${litTiers} {
 
 #${PANEL_ID} .psnppp-btn {
   padding: 5px 10px;
-  background: ${t.control};
-  border: 1px solid ${t.edge};
+  background: ${t2.control};
+  border: 1px solid ${t2.edge};
   border-radius: 2px;
   cursor: pointer;
   font-family: ${TYPE.display};
@@ -1893,21 +1906,21 @@ ${litTiers} {
   font-weight: 700;
   letter-spacing: .1em;
   text-transform: uppercase;
-  color: ${t.engrave};
+  color: ${t2.engrave};
 }
 
-#${PANEL_ID} .psnppp-btn:hover { border-color: ${t.quiet}; color: ${t.bright}; }
+#${PANEL_ID} .psnppp-btn:hover { border-color: ${t2.quiet}; color: ${t2.bright}; }
 
 #${PANEL_ID} .psnppp-btn:focus-visible {
-  outline: 2px solid ${t.platinum};
+  outline: 2px solid ${t2.platinum};
   outline-offset: 1px;
 }
 
-#${PANEL_ID} .psnppp-btn-key { color: ${t.gold}; border-color: ${t.bronzeDim}; }
-#${PANEL_ID} .psnppp-btn-key:hover { color: ${t.gold}; border-color: ${t.gold}; }
+#${PANEL_ID} .psnppp-btn-key { color: ${t2.gold}; border-color: ${t2.bronzeDim}; }
+#${PANEL_ID} .psnppp-btn-key:hover { color: ${t2.gold}; border-color: ${t2.gold}; }
 
-#${PANEL_ID} .psnppp-btn-danger { color: ${t.fault}; border-color: ${t.faultDim}; }
-#${PANEL_ID} .psnppp-btn-danger:hover { color: ${t.fault}; border-color: ${t.fault}; }
+#${PANEL_ID} .psnppp-btn-danger { color: ${t2.fault}; border-color: ${t2.faultDim}; }
+#${PANEL_ID} .psnppp-btn-danger:hover { color: ${t2.fault}; border-color: ${t2.fault}; }
 
 #${PANEL_ID} .psnppp-close {
   padding: 2px 6px;
@@ -1918,27 +1931,27 @@ ${litTiers} {
   font-family: ${TYPE.body};
   font-size: 14px;
   line-height: 1;
-  color: ${t.quiet};
+  color: ${t2.quiet};
 }
 
-#${PANEL_ID} .psnppp-close:hover { color: ${t.bright}; }
+#${PANEL_ID} .psnppp-close:hover { color: ${t2.bright}; }
 
 #${PANEL_ID} .psnppp-close:focus-visible {
-  outline: 2px solid ${t.platinum};
+  outline: 2px solid ${t2.platinum};
   outline-offset: 1px;
 }
 
 #${PANEL_ID} .psnppp-message {
   padding: 8px 10px;
-  border-top: 1px solid ${t.edge};
+  border-top: 1px solid ${t2.edge};
   font-size: 11px;
-  color: ${t.engrave};
+  color: ${t2.engrave};
   overflow-wrap: anywhere;
 }
 
 #${PANEL_ID} .psnppp-message-error {
-  color: ${t.fault};
-  background: rgba(${t.faultRgb}, .08);
+  color: ${t2.fault};
+  background: rgba(${t2.faultRgb}, .08);
 }
 
 /* Full width, under the row it belongs to. Sitting beside the timestamp
@@ -1947,12 +1960,16 @@ ${litTiers} {
 #${PANEL_ID} .psnppp-confirm {
   flex: 1 0 100%;
   padding: 4px 0 2px;
-  color: ${t.engrave};
+  color: ${t2.engrave};
 }
 
 #${PANEL_ID} .psnppp-confirm .psnppp-actions { padding-top: 6px; }
 
-/* ---- the owner's gold icons (2026-12-03) --------------------------------
+`;
+
+  // userscript/src/ui/theme-css-extras.mjs
+  var t3 = TOKENS;
+  var EXTRAS_CSS = `/* ---- the owner's gold icons (2026-12-03) --------------------------------
    img elements, so the page's own img rules are cleared here at id
    specificity: a site stylesheet that sets max-width, height:auto, borders or
    lazy-load opacity on every img would otherwise resize or hide these. */
@@ -2008,8 +2025,8 @@ ${litTiers} {
   align-items: center;
   gap: 2px;
   padding: 7px 4px 6px;
-  background: ${t.sunken};
-  border: 1px solid ${t.hairline};
+  background: ${t3.sunken};
+  border: 1px solid ${t3.hairline};
   border-radius: 3px;
 }
 
@@ -2020,7 +2037,7 @@ ${litTiers} {
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: ${t.bright};
+  color: ${t3.bright};
 }
 
 #${PANEL_ID} .psnppp-stat span {
@@ -2029,7 +2046,7 @@ ${litTiers} {
   font-weight: 700;
   letter-spacing: .12em;
   text-transform: uppercase;
-  color: ${t.quiet};
+  color: ${t3.quiet};
 }
 
 #${PANEL_ID} .psnppp-row .psnppp-rowic { width: 22px; height: 22px; }
@@ -2042,7 +2059,7 @@ ${litTiers} {
 #${PANEL_ID} .psnppp-row-server {
   padding: 7px 8px;
   margin-bottom: 4px;
-  border: 1px solid ${t.bronzeDim};
+  border: 1px solid ${t3.bronzeDim};
   border-radius: 3px;
   background: linear-gradient(90deg, rgba(240, 193, 23, .08), transparent);
 }
@@ -2080,6 +2097,11 @@ ${litTiers} {
   #${PANEL_ID} { width: calc(100vw - ${EDGE_INSET_PX * 2}px); }
 }
 `;
+
+  // userscript/src/ui/theme.mjs
+  var STYLE_ID = "psnppp-style";
+  var styled = /* @__PURE__ */ new WeakSet();
+  var CSS = CHIP_CSS + PANEL_CSS + EXTRAS_CSS;
   function installStyles(doc) {
     if (!doc || styled.has(doc)) return null;
     if (doc.getElementById?.(STYLE_ID)) {
@@ -2146,18 +2168,8 @@ ${litTiers} {
   }
   function clampToViewport(position, size, viewport, margin = EDGE_MARGIN) {
     return {
-      left: clampAxis(
-        position?.left,
-        finiteOr(size?.width, FALLBACK_SIZE.width),
-        viewport?.width,
-        margin
-      ),
-      top: clampAxis(
-        position?.top,
-        finiteOr(size?.height, FALLBACK_SIZE.height),
-        viewport?.height,
-        margin
-      )
+      left: clampAxis(position?.left, finiteOr(size?.width, FALLBACK_SIZE.width), viewport?.width, margin),
+      top: clampAxis(position?.top, finiteOr(size?.height, FALLBACK_SIZE.height), viewport?.height, margin)
     };
   }
   function isUsablePosition(position) {
@@ -2339,11 +2351,7 @@ ${litTiers} {
     };
     let snapTimer = null;
     function snapToNearestSide(size) {
-      const side = sideFor(
-        position?.left ?? 0,
-        finiteOr(size?.width, FALLBACK_SIZE.width),
-        viewport().width
-      );
+      const side = sideFor(position?.left ?? 0, finiteOr(size?.width, FALLBACK_SIZE.width), viewport().width);
       snapping = true;
       paintClasses();
       applyDocked(side, position?.top ?? 0, size);
@@ -2643,10 +2651,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     keyInput.setAttribute("autocomplete", "off");
     keyInput.value = "";
     keyField.appendChild(keyInput);
-    keyField.appendChild(tag(
-      make("div", "psnppp-hint", describeStoredKey(config?.key)),
-      "keyhint"
-    ));
+    keyField.appendChild(tag(make("div", "psnppp-hint", describeStoredKey(config?.key)), "keyhint"));
     syncPane.appendChild(keyField);
     const syncActions = make("div", "psnppp-actions");
     const cancelButton = tag(make("button", "psnppp-btn", "Cancel"), "cancel");
@@ -2669,14 +2674,16 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       backupsPane.appendChild(backupRow({ id: "server", server: true }));
     }
     if (backups.length === 0) {
-      backupsPane.appendChild(tag(
-        withIcon(
-          make("div", "psnppp-empty"),
-          "empty",
-          "No backups yet. One is taken each day, and before any merge that would remove something."
-        ),
-        "backups-empty"
-      ));
+      backupsPane.appendChild(
+        tag(
+          withIcon(
+            make("div", "psnppp-empty"),
+            "empty",
+            "No backups yet. One is taken each day, and before any merge that would remove something."
+          ),
+          "backups-empty"
+        )
+      );
     } else {
       for (const entry of backups) {
         backupsPane.appendChild(backupRow(entry));
@@ -2688,20 +2695,28 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       const row = tag(make("div", entry?.server ? "psnppp-row psnppp-row-server" : "psnppp-row"), "backup-row");
       row.appendChild(makeIcon(doc, entry?.server ? "server-copy" : "daily-backup", "psnppp-ic psnppp-rowic"));
       const main = make("div", "psnppp-rowmain", entry?.server ? "Server copy" : stamp(entry?.at));
-      main.appendChild(tag(
-        make("span", "psnppp-rowmeta", entry?.server ? "on your sync server" : countOf2(Number(entry?.listCount) || 0, "list")),
-        "backup-count"
-      ));
+      main.appendChild(
+        tag(
+          make(
+            "span",
+            "psnppp-rowmeta",
+            entry?.server ? "on your sync server" : countOf2(Number(entry?.listCount) || 0, "list")
+          ),
+          "backup-count"
+        )
+      );
       row.appendChild(main);
       const restoreButton = tag(withIcon(make("button", "psnppp-btn"), "restore", "Restore"), "restore");
       restoreButton.setAttribute("type", "button");
       row.appendChild(restoreButton);
       const confirm = tag(make("div", "psnppp-confirm"), "backup-confirm");
-      confirm.appendChild(make(
-        "div",
-        null,
-        entry?.server ? "Replace your lists with the server copy?" : "Replace your lists with this backup?"
-      ));
+      confirm.appendChild(
+        make(
+          "div",
+          null,
+          entry?.server ? "Replace your lists with the server copy?" : "Replace your lists with this backup?"
+        )
+      );
       const confirmActions = make("div", "psnppp-actions");
       const keepButton = tag(make("button", "psnppp-btn", "Keep mine"), "restore-cancel");
       keepButton.setAttribute("type", "button");
@@ -2850,7 +2865,9 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       const desiredLeft = isDockedLeft ? rect.right + EDGE_INSET_PX : rect.left - width - EDGE_INSET_PX;
       element.style.left = `${clampAxis(desiredLeft, width, view.width, EDGE_INSET_PX)}px`;
       element.style.right = "auto";
-      const measured = [element.offsetHeight, element.getBoundingClientRect?.()?.height].find((value) => Number.isFinite(value) && value > 0);
+      const measured = [element.offsetHeight, element.getBoundingClientRect?.()?.height].find(
+        (value) => Number.isFinite(value) && value > 0
+      );
       const height = measured ?? 0;
       element.style.top = `${Math.round(clampAxis(rect.top, height, view.height, EDGE_INSET_PX))}px`;
       element.style.bottom = "auto";
@@ -2950,14 +2967,21 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
         saveBackup,
         setValue: (key, value) => GM.setValue(key, value)
       });
-      await sendTreeWithin({
-        endpoint: config.endpoint,
-        key: config.key,
-        device: currentDevice(),
-        title: "Server Copy Restored",
-        items: [["Revision", revision], ["Lists", lists.length], ["Games", countGames(lists)]],
-        emoji: "\u267B\uFE0F"
-      }, RESTORE_LOG_WAIT_MS);
+      await sendTreeWithin(
+        {
+          endpoint: config.endpoint,
+          key: config.key,
+          device: currentDevice(),
+          title: "Server Copy Restored",
+          items: [
+            ["Revision", revision],
+            ["Lists", lists.length],
+            ["Games", countGames(lists)]
+          ],
+          emoji: "\u267B\uFE0F"
+        },
+        RESTORE_LOG_WAIT_MS
+      );
       window.location.reload();
       return { ok: true, message: "Server copy restored. Reloading." };
     } catch (error) {
@@ -3023,14 +3047,17 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
               const { syncable: currentLists } = readSyncable(window.localStorage);
               await saveBackup(currentLists, Date.now(), { protect: id });
               writeSyncable(window.localStorage, restored);
-              await sendTreeWithin({
-                endpoint: config.endpoint,
-                key: config.key,
-                device: currentDevice(),
-                title: "Backup Restored",
-                items: restoreLogRows(id, restored),
-                emoji: "\u267B\uFE0F"
-              }, RESTORE_LOG_WAIT_MS);
+              await sendTreeWithin(
+                {
+                  endpoint: config.endpoint,
+                  key: config.key,
+                  device: currentDevice(),
+                  title: "Backup Restored",
+                  items: restoreLogRows(id, restored),
+                  emoji: "\u267B\uFE0F"
+                },
+                RESTORE_LOG_WAIT_MS
+              );
               window.location.reload();
               return { ok: true, message: "Backup restored. Reloading." };
             } catch (error) {
@@ -3038,7 +3065,10 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
               const message = describeFailure(error, "Could not restore that backup");
               createTreeLog({ endpoint: config.endpoint, key: config.key, device: currentDevice() })(
                 "Backup Restore Failed",
-                [["Backup", id], ["Error", message]],
+                [
+                  ["Backup", id],
+                  ["Error", message]
+                ],
                 "\u274C"
               );
               return { ok: false, message };
@@ -3065,17 +3095,10 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
     }
   }
   async function loadPanelData() {
-    const [backups, config] = await Promise.allSettled([
-      listBackups(),
-      loadConfig()
-    ]);
+    const [backups, config] = await Promise.allSettled([listBackups(), loadConfig()]);
     const failures = [backups, config].filter((result) => result.status === "rejected").map((result) => describeFailure(result.reason, "Could not read your saved settings"));
     const settings = config.status === "fulfilled" ? config.value : { endpoint: DEFAULT_ENDPOINT, key: "" };
-    return [
-      backups.status === "fulfilled" ? backups.value : [],
-      settings,
-      failures[0] ?? ""
-    ];
+    return [backups.status === "fulfilled" ? backups.value : [], settings, failures[0] ?? ""];
   }
   async function handleSyncNowClick({ loadConfig: loadConfig2, openSettings: openSettings2, sync }) {
     const config = await loadConfig2();
@@ -3154,11 +3177,15 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
           paint("storage", message);
           if (lastFaultLogged !== `storage:${failure.key}`) {
             lastFaultLogged = `storage:${failure.key}`;
-            treeLog("Storage Write Failed", [
-              ["Key", failure.key],
-              ["Bytes", failure.bytes],
-              ["Error", message]
-            ], "\u274C");
+            treeLog(
+              "Storage Write Failed",
+              [
+                ["Key", failure.key],
+                ["Bytes", failure.bytes],
+                ["Error", message]
+              ],
+              "\u274C"
+            );
           }
         } catch (error) {
           console.error("[psnppp] could not report the storage failure:", error);
@@ -3182,11 +3209,15 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
           return;
         }
         if (await shouldLogStartup()) {
-          treeLog("Script Started", [
-            ["Version", currentScriptVersion() ?? "unknown"],
-            ["PSNP+ Version", readPsnpPlusVersion(window.localStorage) ?? "unknown"],
-            ["Endpoint", config.endpoint]
-          ], "\u{1F680}");
+          treeLog(
+            "Script Started",
+            [
+              ["Version", currentScriptVersion() ?? "unknown"],
+              ["PSNP+ Version", readPsnpPlusVersion(window.localStorage) ?? "unknown"],
+              ["Endpoint", config.endpoint]
+            ],
+            "\u{1F680}"
+          );
         }
         const compat = checkPsnpPlusCompat(window.localStorage);
         void recordPsnpPlusVersion(compat.version);
@@ -3194,11 +3225,15 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
           paint("incompatible", decorateDetail(describeIncompatibility(compat), config.endpoint));
           if (lastFaultLogged !== `halt:${compat.code}`) {
             lastFaultLogged = `halt:${compat.code}`;
-            treeLog("Sync Halted", [
-              ["Reason", compat.reason ?? compat.code ?? "unknown"],
-              ["Code", compat.code ?? "none"],
-              ["PSNP+ Version", compat.version ?? "unknown"]
-            ], "\u26A0\uFE0F");
+            treeLog(
+              "Sync Halted",
+              [
+                ["Reason", compat.reason ?? compat.code ?? "unknown"],
+                ["Code", compat.code ?? "none"],
+                ["PSNP+ Version", compat.version ?? "unknown"]
+              ],
+              "\u26A0\uFE0F"
+            );
           }
           return;
         }
@@ -3220,7 +3255,9 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
         const { state, detail } = describeSyncResult(result);
         paint(state, decorateDetail(detail, config.endpoint));
         if (result.status === "synced") {
-          GM.setValue(LAST_SYNC_KEY, JSON.stringify({ at: Date.now(), revision: result.revision })).catch((error) => console.error("[psnppp] could not note the sync time:", error));
+          GM.setValue(LAST_SYNC_KEY, JSON.stringify({ at: Date.now(), revision: result.revision })).catch(
+            (error) => console.error("[psnppp] could not note the sync time:", error)
+          );
         }
         const fault = outcomeFault(result);
         if (fault == null) {
@@ -3247,10 +3284,14 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
           const reason = String(error && error.message ? error.message : error);
           if (lastFaultLogged !== `fail:${reason}`) {
             lastFaultLogged = `fail:${reason}`;
-            treeLog("Sync Failed", [
-              ["Error", reason],
-              ["Type", error && error.name ? error.name : typeof error]
-            ], "\u274C");
+            treeLog(
+              "Sync Failed",
+              [
+                ["Error", reason],
+                ["Type", error && error.name ? error.name : typeof error]
+              ],
+              "\u274C"
+            );
           }
         } catch {
         }
@@ -3283,10 +3324,14 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
         });
         if (available) {
           paint("update", `Version ${latest} is available`);
-          treeLog("Update Available", [
-            ["Installed", currentScriptVersion() ?? "unknown"],
-            ["Latest", latest]
-          ], "\u{1F199}");
+          treeLog(
+            "Update Available",
+            [
+              ["Installed", currentScriptVersion() ?? "unknown"],
+              ["Latest", latest]
+            ],
+            "\u{1F199}"
+          );
         }
       } catch (error) {
         console.error("[psnppp] update check failed:", error);
