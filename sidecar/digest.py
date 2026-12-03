@@ -6,9 +6,11 @@ One tree a day, at midnight Eastern: where the store stands, what the day did,
 and how big it has grown. A quiet "still alive" for a service whose other
 lines only appear when something happens.
 
-The counts live in memory and reset with each digest, so a restart loses at
-most one day's tallies — and the digest carries the uptime, which says so.
-Eastern because that is the day the userscript's own daily backup keeps
+The day's counts are saved to a small JSON file (PSNPPP_STATE_FILE) after
+every change, so a restart keeps the day, and a day that ended while the
+service was down is posted as soon as it is back (2026-12-03). Unset means
+memory only, as the tests run, and the digest then carries the uptime, which
+says what a restart cost. Eastern because that is the day the userscript's own daily backup keeps
 (backup.mjs, easternDay), so the two calendars agree.
 
 Author: Trippixn
@@ -17,6 +19,8 @@ Server: discord.gg/syria
 
 from __future__ import annotations
 
+import json
+import os
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -31,18 +35,36 @@ DIGEST_ZONE = ZoneInfo("America/New_York")
 COUNTED = ("pushes", "pulls", "conflicts", "logs", "rejected")
 
 
-class Counters:
-    """Thread-safe tallies of the day's work. `take` returns them and resets."""
+def today_eastern() -> str:
+    return datetime.now(DIGEST_ZONE).date().isoformat()
 
-    def __init__(self) -> None:
+
+class Counters:
+    """Thread-safe tallies of the day's work, saved to disk. `take` returns them and resets."""
+
+    def __init__(self, path: str | None = None, today: Callable[[], str] = today_eastern) -> None:
         self._lock = threading.Lock()
+        self._path = os.getenv("PSNPPP_STATE_FILE", "") if path is None else path
+        self._today = today
         self._counts: dict[str, int] = dict.fromkeys(COUNTED, 0)
+        self._day = today()
+        self._load()
+
+    @property
+    def day(self) -> str:
+        """The Eastern day the tallies belong to; older than today after a restart that skipped midnight."""
+        return self._day
+
+    def is_stale(self) -> bool:
+        """Is the saved day over, with its digest still unposted?"""
+        return self._day < self._today()
 
     def bump(self, name: str) -> None:
         if name not in self._counts:
             return
         with self._lock:
             self._counts[name] += 1
+            self._save()
 
     def peek(self) -> dict[str, int]:
         with self._lock:
@@ -53,7 +75,34 @@ class Counters:
             snapshot = dict(self._counts)
             for name in self._counts:
                 self._counts[name] = 0
+            self._day = self._today()
+            self._save()
         return snapshot
+
+    def _load(self) -> None:
+        if not self._path or not os.path.exists(self._path):
+            return
+        try:
+            with open(self._path, encoding="utf-8") as handle:
+                saved = json.load(handle)
+            self._day = str(saved["day"])
+            for name in self._counts:
+                self._counts[name] = int(saved["counts"].get(name, 0))
+        except Exception as error:
+            print(f"[digest] state file unreadable, starting fresh: {error!r}", flush=True)
+
+    def _save(self) -> None:
+        """Called under the lock. A failed write costs the restart-proofing, never the request."""
+        if not self._path:
+            return
+        try:
+            temp = f"{self._path}.tmp"
+            with open(temp, "w", encoding="utf-8") as handle:
+                json.dump({"day": self._day, "counts": self._counts}, handle, separators=(",", ":"))
+            os.chmod(temp, 0o600)
+            os.replace(temp, self._path)
+        except Exception as error:
+            print(f"[digest] state save failed: {error!r}", flush=True)
 
 
 def next_midnight(now: datetime, zone: ZoneInfo = DIGEST_ZONE) -> datetime:
@@ -136,13 +185,15 @@ class DailyDigest:
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def fire(self, at: datetime) -> None:
+    def fire(self, at: datetime, day: str | None = None) -> None:
         """One digest for the day that ended at `at`, a local midnight.
+
+        `day` names the day outright, for a catch-up whose midnight is long gone.
 
         Never raises: this runs on its own thread, where an exception would
         end the schedule silently rather than surface anywhere.
         """
-        day = (at.astimezone(self._zone) - timedelta(days=1)).date().isoformat()
+        day = day or (at.astimezone(self._zone) - timedelta(days=1)).date().isoformat()
         counts = self._counters.take()
         try:
             snapshot = self._snapshot()
@@ -156,9 +207,18 @@ class DailyDigest:
         except Exception:
             pass
 
+    def catch_up(self) -> None:
+        """Post a saved day that ended while the service was down. Never raises."""
+        try:
+            if self._counters.is_stale():
+                self.fire(self._now(), day=self._counters.day)
+        except Exception as error:
+            print(f"[digest] catch-up failed: {error!r}", flush=True)
+
     def start(self) -> None:
         if self._thread is not None and self._thread.is_alive():
             return
+        self.catch_up()
         # daemon: the digest must never hold up interpreter shutdown.
         self._thread = threading.Thread(target=self._run, name="psnppp-digest", daemon=True)
         self._thread.start()

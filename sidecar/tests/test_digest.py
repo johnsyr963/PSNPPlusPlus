@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import digest
@@ -113,3 +114,77 @@ def test_fire_never_raises_when_the_log_itself_does() -> None:
 
     daily = digest.DailyDigest(log=boom, snapshot=dict, counters=digest.Counters())
     daily.fire(datetime(2026, 9, 6, 0, 0, tzinfo=digest.DIGEST_ZONE))
+
+
+# --- the day survives a restart ---------------------------------------------------
+
+def test_counts_are_saved_and_a_new_process_picks_the_day_back_up(tmp_path) -> None:
+    path = str(tmp_path / "digest.json")
+    first = digest.Counters(path=path, today=lambda: "2026-12-03")
+    first.bump("pushes")
+    first.bump("pushes")
+    first.bump("conflicts")
+    second = digest.Counters(path=path, today=lambda: "2026-12-03")
+    assert second.day == "2026-12-03"
+    assert second.peek()["pushes"] == 2 and second.peek()["conflicts"] == 1
+
+
+def test_take_saves_the_empty_day_so_a_restart_does_not_repost_it(tmp_path) -> None:
+    path = str(tmp_path / "digest.json")
+    first = digest.Counters(path=path, today=lambda: "2026-12-04")
+    first.bump("pulls")
+    first.take()
+    again = digest.Counters(path=path, today=lambda: "2026-12-04")
+    assert again.peek()["pulls"] == 0 and again.day == "2026-12-04"
+
+
+def test_an_unreadable_state_file_starts_fresh_instead_of_failing(tmp_path) -> None:
+    path = tmp_path / "digest.json"
+    path.write_text("{not json")
+    counters = digest.Counters(path=str(path), today=lambda: "2026-12-03")
+    assert counters.peek()["pushes"] == 0
+    counters.bump("pushes")  # and it can write again
+    assert json.loads(path.read_text())["counts"]["pushes"] == 1
+
+
+def test_no_state_file_means_memory_only(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("PSNPPP_STATE_FILE", raising=False)
+    counters = digest.Counters(today=lambda: "2026-12-03")
+    counters.bump("pushes")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_state_file_is_private(tmp_path) -> None:
+    path = tmp_path / "digest.json"
+    digest.Counters(path=str(path), today=lambda: "2026-12-03").bump("pushes")
+    assert (path.stat().st_mode & 0o777) == 0o600
+
+
+def test_a_day_missed_while_down_is_posted_on_start(tmp_path) -> None:
+    path = str(tmp_path / "digest.json")
+    old = digest.Counters(path=path, today=lambda: "2026-12-01")
+    old.bump("pushes")
+    trees: list = []
+    counters = digest.Counters(path=path, today=lambda: "2026-12-03")
+    daily = digest.DailyDigest(
+        log=lambda *args: trees.append(args), snapshot=dict, counters=counters, started_at=0.0
+    )
+    daily.catch_up()
+    assert len(trees) == 1
+    assert dict(trees[0][1])["Day"] == "2026-12-01" and dict(trees[0][1])["Pushes"] == 1
+    assert counters.day == "2026-12-03" and counters.peek()["pushes"] == 0
+    daily.catch_up()
+    assert len(trees) == 1, "posted once"
+
+
+def test_catching_up_on_the_same_day_posts_nothing(tmp_path) -> None:
+    path = str(tmp_path / "digest.json")
+    digest.Counters(path=path, today=lambda: "2026-12-03").bump("pushes")
+    trees: list = []
+    daily = digest.DailyDigest(
+        log=lambda *args: trees.append(args),
+        snapshot=dict,
+        counters=digest.Counters(path=path, today=lambda: "2026-12-03"),
+    )
+    daily.catch_up()
+    assert trees == []
