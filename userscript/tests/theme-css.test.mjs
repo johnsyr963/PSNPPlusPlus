@@ -18,26 +18,32 @@ import { readFileSync } from 'node:fs';
  * inside the test, where a failure is reported as that test failing.
  */
 
-const SOURCE = new URL('../src/ui/theme.mjs', import.meta.url);
-const OPENER = 'export const CSS = `';
+// The sheet is split by job across these files; each holds one template literal.
+const SHEETS = [
+  ['../src/ui/theme-css-chip.mjs', 'export const CHIP_CSS = `'],
+  ['../src/ui/theme-css-panel.mjs', 'export const PANEL_CSS = `'],
+  ['../src/ui/theme-css-extras.mjs', 'export const EXTRAS_CSS = `']
+];
 
 test('the CSS literal is not closed early by a stray backtick', () => {
-  const source = readFileSync(SOURCE, 'utf8');
-  const open = source.indexOf(OPENER);
-  assert.ok(open !== -1, 'the CSS literal must be findable');
+  for (const [path, opener] of SHEETS) {
+    const source = readFileSync(new URL(path, import.meta.url), 'utf8');
+    const open = source.indexOf(opener);
+    assert.ok(open !== -1, `the CSS literal in ${path} must be findable`);
 
-  const body = source.slice(open + OPENER.length);
-  const close = body.indexOf('`');
-  assert.ok(close !== -1, 'the CSS literal must be closed at all');
+    const body = source.slice(open + opener.length);
+    const close = body.indexOf('`');
+    assert.ok(close !== -1, `the CSS literal in ${path} must be closed at all`);
 
-  // The first backtick after the opener has to be the INTENDED closer. The panel
-  // rules are the last block in the sheet, so if they are inside the literal it
-  // ran to the end; if they are not, something closed it early.
-  assert.ok(
-    body.slice(0, close).includes('---- the panel ----'),
-    'a stray backtick closed the CSS literal before the panel rules — '
-      + 'CSS comments must not quote property names with backticks'
-  );
+    // The first backtick after the opener has to be the INTENDED closer, which
+    // is the last thing in the file.
+    assert.equal(
+      body.slice(close),
+      '`;\n',
+      `a stray backtick closed the CSS literal in ${path} early — `
+        + 'CSS comments must not quote property names with backticks'
+    );
+  }
 });
 
 test('the stylesheet exports as one non-trivial string covering every surface', async () => {
