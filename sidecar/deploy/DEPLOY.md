@@ -21,6 +21,10 @@ printf 'PSNP_SYNC_KEY=%s\n' "$(openssl rand -hex 32)" > .env
 chmod 600 .env
 ```
 
+Optional lines in the same `.env`: `PSNPPP_LOG_WEBHOOK` (a Discord webhook for usage logs, the
+daily digest and the sync alarm; empty = logging off) and `PSNPPP_STATE_FILE` (a writable path
+where the digest keeps the day across restarts; empty = memory only).
+
 Run it with `uvicorn app:app --host 127.0.0.1 --port 8091`. `psnppp.service` is a
 systemd unit for exactly that; edit the paths and user to match your host.
 
