@@ -74,17 +74,18 @@ your sync key. Repeat on each device.
 
 ## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-server-dark.png"><img src="assets/icon-server-light.png" width="22" align="top" alt=""></picture> &nbsp;Running your own
 
-The sync service is a single FastAPI app over SQLite. It holds one document per key and does
-not care what is in it.
+The sync service is a single FastAPI app over SQLite. It holds one document, your lists, with a
+revision history behind it, and checks nothing about it beyond a version number.
 
 **1. Deploy the service.** Put `sidecar/` behind a reverse proxy on a host you control — see
 [the deploy guide](sidecar/deploy/DEPLOY.md).
 
-**2. Repoint the userscript.** Three places, and all three matter:
+**2. Repoint the userscript.** Four places, and all four matter:
 
 | What | Where | Why |
 |---|---|---|
 | `DEFAULT_ENDPOINT` | [`userscript/src/config.mjs`](userscript/src/config.mjs) | The build-time default your users sync against |
+| `UPDATE_META_URL` / `UPDATE_INSTALL_URL` | [`userscript/src/main.mjs`](userscript/src/main.mjs) | Where the chip looks for, and sends people to, a new version |
 | `@downloadURL` / `@updateURL` | [`userscript/banner.txt`](userscript/banner.txt) | Where your build publishes, and where installs poll |
 | `@connect` | [`userscript/banner.txt`](userscript/banner.txt) | Tampermonkey blocks requests to hosts not listed here |
 
@@ -150,9 +151,13 @@ node scripts/preview.mjs assets/preview.png
 ```bash
 npm install
 npm test                                        # userscript suite
-cd sidecar && .venv/bin/python -m pytest -q     # sidecar suite
+npm run test:sidecar                            # sidecar suite (needs sidecar/.venv)
+npm run lint                                    # eslint
 npm run build                                   # writes dist/
 ```
+
+`dist/` is tracked on purpose, because a release publishes exactly those two files. After a build
+that is not a release, `git checkout -- dist/` puts it back.
 
 Releases are one command. It refuses a dirty tree, gates on both suites, bumps the version,
 builds, publishes, then verifies that what the live URL actually serves is byte-identical to
