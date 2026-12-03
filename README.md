@@ -65,7 +65,7 @@ The install above syncs against the author's server, which needs a key you will
 not have. To use PSNP++, run your own copy:
 
 1. **Deploy** `sidecar/` (FastAPI over SQLite) behind a reverse proxy: see the [deploy guide](sidecar/deploy/DEPLOY.md).
-2. **Repoint** the script: `DEFAULT_ENDPOINT` in [`config.mjs`](userscript/src/config.mjs), the update URLs in [`main.mjs`](userscript/src/main.mjs), and `@downloadURL`, `@updateURL` and `@connect` in [`banner.txt`](userscript/banner.txt).
+2. **Repoint** the script: `DEFAULT_ENDPOINT` in [`config.mjs`](userscript/src/storage/config.mjs), the update URLs in [`update-check.mjs`](userscript/src/ui/update-check.mjs), and `@downloadURL`, `@updateURL` and `@connect` in [`banner.txt`](userscript/banner.txt).
 3. **Release** with `npm run release`. It runs both test suites, bumps the version and checks what goes live.
 
 ```bash
