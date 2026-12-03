@@ -7,9 +7,7 @@
  * Storage is passed in rather than reached for globally, so the logic is
  * testable in node without a DOM.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { splitRemote, isRemoteList } from './doc.mjs';

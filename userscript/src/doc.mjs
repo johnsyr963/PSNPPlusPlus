@@ -10,9 +10,7 @@
  * updatedAt stamps and tombstones, and keeps the display order in a separate
  * gameOrder array so custom sorting survives the round trip.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 export const DOC_VERSION = 1;

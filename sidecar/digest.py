@@ -11,10 +11,10 @@ most one day's tallies — and the digest carries the uptime, which says so.
 Eastern because that is the day the userscript's own daily backup keeps
 (backup.mjs, easternDay), so the two calendars agree.
 
-Developer: Trippixn
-Website:   https://trippixn.com
-Discord:   discord.gg/syria
+Author: Trippixn
+Server: discord.gg/syria
 """
+
 from __future__ import annotations
 
 import threading

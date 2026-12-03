@@ -8,9 +8,7 @@
  * returns new ones. All the risk in this project lives in this file, so it is
  * kept isolated and exhaustively unit-tested.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { DOC_VERSION } from './doc.mjs';

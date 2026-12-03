@@ -11,9 +11,7 @@
  * must not be rationed. Kept in GM storage rather than localStorage so a PSNP+
  * reset cannot take the backups with it.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 const INDEX_KEY = 'psnppp.backups';

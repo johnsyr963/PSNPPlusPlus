@@ -10,9 +10,7 @@
  * browser and platform. The log is a Discord channel other people can read,
  * and a fingerprint has no business in it.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 // Ordered: every Chromium browser also says "Chrome/" and "Safari/", so the

@@ -21,9 +21,7 @@
  * a missing or malformed @version — resolves to `{ available: false }`. This
  * function never throws and never returns a rejected promise.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { gmRequest } from './sync-client.mjs';

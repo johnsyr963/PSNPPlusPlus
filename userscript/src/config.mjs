@@ -7,9 +7,7 @@
  * The secret lives in GM storage rather than in the script file, so the script
  * itself can be committed and shared without leaking a credential.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 const ENDPOINT_KEY = 'psnppp.endpoint';

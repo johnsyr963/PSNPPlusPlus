@@ -12,9 +12,7 @@
  * Only unambiguous matches are proposed: the name must occur exactly once on
  * each side, and neither list may already be present on the other side by ID.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 const clone = value => JSON.parse(JSON.stringify(value));

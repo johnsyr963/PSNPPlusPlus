@@ -7,9 +7,7 @@
  * Triggers are page load, a debounced local change, tab focus, and the chip
  * itself. There is no idle polling loop.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { createTreeLog, sendTreeWithin } from './treelog.mjs';

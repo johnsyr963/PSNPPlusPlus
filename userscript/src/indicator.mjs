@@ -8,9 +8,7 @@
  * list panel freely, and anything injected inside it would be destroyed. A
  * fixed-position element owned entirely by this script survives that.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { installStyles, INDICATOR_ID, CHIP_FALLBACK_SIZE, EDGE_INSET_PX, DOCK_SNAP_MS }

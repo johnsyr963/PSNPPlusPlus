@@ -36,9 +36,7 @@
  * reads as a bug. Nothing else here gets one; if a third is ever tempting,
  * that is a sign the widget is fighting the page rather than sitting on it.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 /**

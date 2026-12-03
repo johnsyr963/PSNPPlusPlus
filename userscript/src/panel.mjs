@@ -24,9 +24,7 @@
  * surfaced those as `window.alert`; swallowing them here instead would take the
  * escape hatch's only error channel away.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { describeStoredKey } from './config.mjs';

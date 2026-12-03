@@ -26,9 +26,7 @@
  * watchLists: our `Storage.prototype.setItem` patch only sees writes made in
  * OUR realm, so PSNP+'s own writes are caught by the 2s poll, not the patch.
  *
- * Developer: Trippixn
- * Website:   https://trippixn.com
- * Discord:   discord.gg/syria
+ * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
 import { build } from 'esbuild';
