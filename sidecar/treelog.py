@@ -3,7 +3,7 @@ PSNP++ - Tree Logging
 =====================
 
 Formats structured events as trees and streams them to a Discord webhook, in
-the same shape SyriaBot uses:
+this shape:
 
     🔄 Sync Completed
       ├─ Revision: 81
@@ -15,8 +15,7 @@ by anyone — and anyone holding it can post to the channel. The browser sends
 events to the sidecar over the authenticated sync endpoint; only this process
 ever sees the webhook.
 
-The delivery rules are lifted from SyriaBot's logger, which learned them the
-hard way:
+The delivery rules below were each learned the hard way:
 
   - Trees are BATCHED into one POST. One-POST-per-tree hit Discord's global
     per-IP rate limit during bursts.
@@ -56,8 +55,7 @@ TRUNCATE_SUFFIX = "\n… [truncated]"
 BRANCH = "├─"
 LAST = "└─"
 
-# The glyphs that mark a tree as a fault. Same set SyriaBot routes to its error
-# webhook, so the two projects agree on what counts as one.
+# The glyphs that mark a tree as a fault.
 #
 # Only one webhook is configured here, so these do not pick a destination — they
 # decide what SURVIVES an overflowing queue (see trim_queue). Do not log anything

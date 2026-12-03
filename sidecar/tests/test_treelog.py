@@ -7,7 +7,7 @@ import treelog
 from conftest import AUTH, BASE
 
 
-def test_tree_matches_the_syriabot_shape() -> None:
+def test_a_tree_renders_title_then_branches_then_a_closing_branch() -> None:
     out = treelog.render_tree("Sync Completed", [("Revision", 81), ("Changed", "+2 games")], "🔄")
     assert out == "🔄 Sync Completed\n  ├─ Revision: 81\n  └─ Changed: +2 games"
 
