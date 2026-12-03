@@ -40,10 +40,22 @@ endpoint, and the last three daily backups with a one-click restore.
 <sub>The real script on two stand-in pages, syncing through a local copy of the service. Made-up lists.</sub>
 </div>
 
+<div align="center">
+<img src="assets/merge.gif" alt="Both devices add a different game before either has synced; after the sync and a reload each, both lists hold both games" width="820">
+<br>
+<sub>Both devices changed the same list before syncing. Neither edit is lost: each ends up with both games.</sub>
+</div>
+
 A backup is one snapshot of **all** your lists, taken once per day before the first merge that
 writes — and always before any merge that would remove something, because that is the case a
 cap must never ration. Restoring rewrites this browser and reloads the page. The server keeps
 its own revision of every push behind that, which is what makes a second device recoverable.
+
+<div align="center">
+<img src="assets/restore.gif" alt="A wishlist down to two games; right-click the chip, open Backups, restore yesterday's, and after the reload all five games are back" width="420">
+<br>
+<sub>A list lost three games. Right-click the chip, Backups, Restore, and yesterday's five are back.</sub>
+</div>
 
 > [!IMPORTANT]
 > **No support.** This is published because the code may be useful to read, not because it
@@ -133,7 +145,7 @@ never the one PSNP+ calls. Verified live. The dialog stays.
 | [`userscript/tests/`](userscript/tests) | The userscript suite — `npm test` |
 | [`sidecar/`](sidecar) | The sync service (FastAPI + SQLite), its tests, and the [deploy guide](sidecar/deploy/DEPLOY.md) |
 | [`dist/psnppp.user.js`](dist/psnppp.user.js) | The built script — this is what you install |
-| [`assets/`](assets) | The icon, the preview shot and the sync recording above |
+| [`assets/`](assets) | The icon, the preview shot and the recordings above |
 | [`scripts/`](scripts) | Release, icon and preview tooling |
 
 ### Regenerating the icon and preview
