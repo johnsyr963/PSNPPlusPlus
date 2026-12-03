@@ -28,7 +28,9 @@
  * from the top (nothing was deleted yet) or is already finished; it can never
  * resume into a half-copied state.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { DEFAULT_ENDPOINT } from './config.mjs';
@@ -36,6 +38,10 @@ import {
   KEY_PREFIX as NEW_PREFIX, OLD_KEY_PREFIX as OLD_PREFIX, BACKUP_ID_PREFIX, BACKUP_INDEX_KEY, ENDPOINT_KEY,
   RETIRED_HISTORY_KEY
 } from '../constants/storage-keys.mjs';
+
+// =============================================================================
+// Constants
+// =============================================================================
 
 /**
  * The endpoint PSNP++ shipped as its default before the rename.
@@ -63,6 +69,10 @@ const NEW_BACKUP_PREFIX = BACKUP_ID_PREFIX;
 const OLD_INDEX_KEY = `${OLD_PREFIX}backups`;
 const NEW_INDEX_KEY = BACKUP_INDEX_KEY;
 const NEW_ENDPOINT_KEY = ENDPOINT_KEY;
+
+// =============================================================================
+// Key Moves
+// =============================================================================
 
 /**
  * `null` is the "not stored" sentinel throughout.
@@ -148,6 +158,10 @@ async function rewriteDefaultEndpoint() {
   return true;
 }
 
+// =============================================================================
+// Migration
+// =============================================================================
+
 /**
  * Run the migration. Idempotent, and a no-op on a fresh install.
  *
@@ -165,6 +179,10 @@ export async function migrateGmStorage() {
   return { keys, blobs, endpointRewritten, reaped };
 }
 
+// =============================================================================
+// Retired Keys
+// =============================================================================
+
 /**
  * Delete keys no code reads any more.
  *
@@ -179,7 +197,7 @@ export async function migrateGmStorage() {
 const RETIRED_KEYS = [
   // The panel's Log tab, removed 2026-08-10. Sync activity goes to the Discord
   // webhook now (treelog.mjs), and keeping a second copy on the device was the
-  // duplication the owner asked to end.
+  // duplication this removed.
   RETIRED_HISTORY_KEY
 ];
 

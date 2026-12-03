@@ -7,14 +7,24 @@
  * The text of each key is on users' devices already, so none of it may change:
  * a renamed key reads as "nothing stored" on every install.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
+
+// =============================================================================
+// PSNP+ Keys
+// =============================================================================
 
 /** localStorage: PSNP+'s own lists, the one thing this script syncs. */
 export const LISTS_KEY = 'psnpp-lists';
 
 /** localStorage: PSNP+'s private state, where it records its version and the active list. */
 export const SCRIPT_STATE_KEY = 'psnpp-scriptstate';
+
+// =============================================================================
+// PSNP++ Keys
+// =============================================================================
 
 /** GM key prefix of every value this script owns, and the one it had before the rename. */
 export const KEY_PREFIX = 'psnppp.';
@@ -33,5 +43,10 @@ export const HALT_LOG_KEY = 'psnppp.haltLogged';
 export const STARTUP_LOG_KEY = 'psnppp.lastStartupLog';
 export const PSNP_PLUS_VERSION_KEY = 'psnppp.psnpPlusVersion';
 export const UPDATE_STATE_KEY = 'psnppp.updateCheck';
+
+// =============================================================================
+// Retired Keys
+// =============================================================================
+
 /** Retired with the panel's Log tab (2026-08-10); migrate.mjs still reaps it. */
 export const RETIRED_HISTORY_KEY = 'psnppp.history';

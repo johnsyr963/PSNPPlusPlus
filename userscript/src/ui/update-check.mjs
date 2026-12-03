@@ -21,11 +21,17 @@
  * a missing or malformed @version — resolves to `{ available: false }`. This
  * function never throws and never returns a rejected promise.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { gmRequest } from '../sync/sync-client.mjs';
 import { UPDATE_STATE_KEY } from '../constants/storage-keys.mjs';
+
+// =============================================================================
+// Constants
+// =============================================================================
 
 const THROTTLE_MS = 30 * 60 * 1000;
 
@@ -41,6 +47,10 @@ const THROTTLE_MS = 30 * 60 * 1000;
  * waiting for: it re-runs on the next page load either way.
  */
 const REQUEST_TIMEOUT_MS = 8000;
+
+// =============================================================================
+// Version Parsing
+// =============================================================================
 
 /**
  * Pull `@version` out of a userscript metadata block.
@@ -87,6 +97,10 @@ export function isNewer(latest, current) {
   }
   return false;
 }
+
+// =============================================================================
+// Checking
+// =============================================================================
 
 /**
  * Check for a newer version, throttled to once per 30 minutes.
@@ -146,6 +160,10 @@ export async function checkForUpdate({
   return result;
 }
 
+// =============================================================================
+// Update URLs And State
+// =============================================================================
+
 // The metadata file is the same tiny file @updateURL points at (see
 // banner.txt / build.mjs) — Tampermonkey already polls it, this just reads it
 // sooner. The install URL is the full script; opening it is what makes
@@ -154,7 +172,9 @@ export async function checkForUpdate({
 export const UPDATE_META_URL = 'https://trippixn.com/psnppp.meta.js';
 export const UPDATE_INSTALL_URL = 'https://trippixn.com/psnppp.user.js';
 
+/** The saved update-check state, or null before the first check. */
 export const loadUpdateState = () => GM.getValue(UPDATE_STATE_KEY, null);
+/** Save the update-check state. */
 export const saveUpdateState = state => GM.setValue(UPDATE_STATE_KEY, state);
 
 /**

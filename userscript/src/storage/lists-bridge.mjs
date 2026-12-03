@@ -7,13 +7,20 @@
  * Storage is passed in rather than reached for globally, so the logic is
  * testable in node without a DOM.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { splitRemote, isRemoteList } from '../sync/doc.mjs';
 import { LISTS_KEY } from '../constants/storage-keys.mjs';
 
 
+// =============================================================================
+// Reading And Writing
+// =============================================================================
+
+/** Every list in PSNP+ storage, remote ones included. */
 export function readLists(storage) {
   try {
     const raw = storage.getItem(LISTS_KEY);
@@ -31,10 +38,12 @@ export function readLists(storage) {
   }
 }
 
+/** Write the full list array back to PSNP+ storage. */
 export function writeLists(storage, lists) {
   storage.setItem(LISTS_KEY, JSON.stringify(lists));
 }
 
+/** Only the lists that sync (remote lists left out). */
 export function readSyncable(storage) {
   return splitRemote(readLists(storage));
 }
@@ -62,6 +71,10 @@ export function writeSyncable(storage, syncedLists) {
 
   writeLists(storage, [...cleaned, ...remote]);
 }
+
+// =============================================================================
+// Watching
+// =============================================================================
 
 /**
  * Watch for changes to the lists key.

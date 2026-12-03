@@ -27,8 +27,9 @@ The delivery rules below were each learned the hard way:
     problem fires many lines, and the first few explain it while the last few
     show where it got to.
 
-Author: Trippixn
-Server: discord.gg/syria
+Author:  Trippixn
+Website: trippixn.com/psnppp
+Server:  discord.gg/syria
 """
 
 from __future__ import annotations
@@ -40,6 +41,10 @@ import time
 import urllib.error
 import urllib.request
 from typing import Any, Callable
+
+# =============================================================================
+# Constants
+# =============================================================================
 
 # Discord's content cap is 2000; the rest is headroom for the ``` fences.
 BATCH_CHARS = 1800
@@ -62,6 +67,10 @@ LAST = "└─"
 # routine with one of these: it would win a slot from a real fault.
 ERROR_EMOJIS = frozenset({"❌", "⚠️", "🚨", "💥"})
 
+
+# =============================================================================
+# Rendering
+# =============================================================================
 
 def is_fault(tree: str) -> bool:
     """Does this rendered tree carry a fault glyph?
@@ -103,6 +112,10 @@ def render_tree(title: str, items: list[tuple[str, Any]], emoji: str = "📦") -
         lines.append(f"  {prefix} {_flat(key)}: {text}")
     return "\n".join(lines)
 
+
+# =============================================================================
+# Batching
+# =============================================================================
 
 def pack_batch(pending: list[str], max_chars: int = BATCH_CHARS) -> list[str]:
     """Take trees off the front of ``pending`` for ONE message.
@@ -168,6 +181,10 @@ def trim_queue(pending: list[str]) -> int:
     return before - len(pending)
 
 
+# =============================================================================
+# Circuit Breaker
+# =============================================================================
+
 class Circuit:
     """Trips on a 429 and stays open for a cooldown.
 
@@ -192,6 +209,10 @@ class Circuit:
             return False
         return True
 
+
+# =============================================================================
+# Logger
+# =============================================================================
 
 class TreeLogger:
     """Queues trees and drains them to the webhook on a background thread.
@@ -305,6 +326,10 @@ class TreeLogger:
                     print(f"[treelog] webhook rejected the batch: HTTP {status}", flush=True)
                 time.sleep(SEND_SPACING_S)
 
+
+# =============================================================================
+# Webhook
+# =============================================================================
 
 def _post_webhook(url: str, content: str) -> int:
     # allowed_mentions disarms every ping. Belt and braces with _flat above: if

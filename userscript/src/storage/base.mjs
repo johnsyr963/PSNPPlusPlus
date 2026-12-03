@@ -4,7 +4,9 @@
  *
  * The document as of this device's last successful sync, kept in GM storage.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { emptyDoc } from '../sync/doc.mjs';
@@ -38,4 +40,5 @@ export const loadBase = async () => {
   }
   return parsed;
 };
+/** Save the last synced document as the next merge base. */
 export const saveBase = async doc => GM.setValue(BASE_KEY, JSON.stringify(doc));

@@ -16,10 +16,15 @@
 # alerter, and a non-zero exit here buys nothing — there is deliberately no
 # OnFailure on this unit, so a loop is impossible.
 #
-# Author: Trippixn
-# Server: discord.gg/syria
+# Author:  Trippixn
+# Website: trippixn.com/psnppp
+# Server:  discord.gg/syria
 
 set -uo pipefail
+
+# =============================================================================
+# Settings
+# =============================================================================
 
 ENV_FILE="/etc/psnppp/alert.env"
 UNIT="${1:-psnppp-guard.service}"
@@ -35,6 +40,10 @@ log() { echo "[psnppp-alert] $*"; }
 WEBHOOK="${PSNPPP_ALERT_WEBHOOK:-}"
 [ -n "$WEBHOOK" ] || { log "PSNPPP_ALERT_WEBHOOK is empty — alerts disabled."; exit 0; }
 
+# =============================================================================
+# Failure Text
+# =============================================================================
+
 # The failure text is the whole value here: "restored the files but the URL is
 # still wrong" and "something is ACTIVELY removing the web root" need different
 # responses, and only the journal says which.
@@ -43,6 +52,10 @@ detail="$(journalctl -u "$UNIT" -n "$JOURNAL_LINES" --no-pager -o cat 2>/dev/nul
 
 result="$(systemctl show "$UNIT" -p Result --value 2>/dev/null || echo unknown)"
 host="$(hostname 2>/dev/null || echo unknown)"
+
+# =============================================================================
+# Delivery
+# =============================================================================
 
 # JSON is built by python3, not concatenated in shell: the journal carries
 # quotes, backslashes and newlines, and a hand-rolled body would break on the

@@ -10,8 +10,9 @@ Everything here is plain functions over a connection; the HTTP layer (app.py)
 decides what a result means for a client. Kept apart so the routes read as
 routes and the storage rules read as storage rules.
 
-Author: Trippixn
-Server: discord.gg/syria
+Author:  Trippixn
+Website: trippixn.com/psnppp
+Server:  discord.gg/syria
 """
 
 from __future__ import annotations
@@ -23,6 +24,10 @@ import sqlite3
 import threading
 from pathlib import Path
 from typing import Any
+
+# =============================================================================
+# Constants
+# =============================================================================
 
 DOC_VERSION = 1
 DB_BUSY_TIMEOUT_SECONDS = 10.0
@@ -80,6 +85,10 @@ _schema_lock = threading.Lock()
 _schema_ready_paths: set[str] = set()
 
 
+# =============================================================================
+# Schema And Migration
+# =============================================================================
+
 def _db_path() -> Path:
     return Path(os.environ.get("PSNP_SYNC_DB", str(Path(__file__).parent / "state.db")))
 
@@ -88,7 +97,7 @@ def _migrate_legacy_state(conn: sqlite3.Connection) -> None:
     """Fold a pre-existing single-row `state` table into the keyed store.
 
     The original schema was one table, `state`, holding exactly one row (id = 1)
-    with the user's lists. That row is live production data — the owner's real
+    with the user's lists. That row is live production data — the real
     game lists — so this copies it into `documents` under the key `lists` with
     its `revision`, `updated_at` and `doc` text carried across verbatim: the doc
     is moved as the stored TEXT, never re-serialized, so it survives byte for
@@ -104,7 +113,7 @@ def _migrate_legacy_state(conn: sqlite3.Connection) -> None:
     small document and it is the only in-database record of the pre-migration
     state; the deploy runbook still requires a file backup first, but a table
     that is never read again is cheap insurance and drops in one statement
-    whenever the owner wants it gone.
+    whenever it is no longer wanted.
     """
     present = conn.execute(
         "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'state'"
@@ -155,7 +164,7 @@ def _ensure_ready(conn: sqlite3.Connection, db_path: str) -> None:
     reproduced the same error there, just on the PRAGMA statement instead.)
     The third is the legacy migration, which must run before any request can
     observe an empty `documents` table on a database that in fact holds the
-    owner's lists. Serializing this first-time setup behind a lock, keyed by
+    user's lists. Serializing this first-time setup behind a lock, keyed by
     path and checked with double-checked locking, removes the race: only one
     thread ever performs it for a given file. Every other connection then finds
     a file already in WAL mode with the schema present and the migration done,
@@ -220,6 +229,10 @@ def _connect() -> sqlite3.Connection:
         raise
     return conn
 
+
+# =============================================================================
+# Reading And Writing
+# =============================================================================
 
 def _empty_doc(document: str) -> dict[str, Any]:
     """A fresh copy of a document's empty state.

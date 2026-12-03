@@ -5,10 +5,16 @@
  * Where the status chip may sit: clamping onto the viewport, docking to a side, and the drag and resize timings
  * that go with it. Pure, so it runs in node.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { CHIP_FALLBACK_SIZE, EDGE_INSET_PX } from './theme.mjs';
+
+// =============================================================================
+// Constants
+// =============================================================================
 
 /** Kept clear of the viewport edges so the chip is always grabbable. */
 export const EDGE_MARGIN = 8;
@@ -29,7 +35,12 @@ export const RESIZE_SETTLE_MS = 120;
 /** Used only when the element cannot be measured yet (never rendered). */
 export const FALLBACK_SIZE = CHIP_FALLBACK_SIZE;
 
+/** The value when it is a finite number, else the fallback. */
 export const finiteOr = (value, fallback) => (Number.isFinite(value) ? value : fallback);
+
+// =============================================================================
+// Clamping
+// =============================================================================
 
 /**
  * Clamp one axis so a box of `size` stays inside `view`, `margin` from each end.
@@ -80,6 +91,10 @@ export function isUsablePosition(position) {
     && Number.isFinite(position.left)
     && Number.isFinite(position.top);
 }
+
+// =============================================================================
+// Docking
+// =============================================================================
 
 /** Either dock side, or nothing else — used to sanitise anything read back from storage. */
 export function isDockSide(value) {

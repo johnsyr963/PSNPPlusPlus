@@ -6,10 +6,11 @@ One device failing three times is its own connection or its own browser; two
 devices failing within the hour is the sidecar or the site. This watches the
 fault trees the userscript posts and the server's own 5xx answers, and puts
 one 🚨 tree in the log when it looks like the second, at most once every few
-hours. It never pings anyone (owner, 2026-12-03).
+hours. It never pings anyone.
 
-Author: Trippixn
-Server: discord.gg/syria
+Author:  Trippixn
+Website: trippixn.com/psnppp
+Server:  discord.gg/syria
 """
 
 from __future__ import annotations
@@ -19,11 +20,19 @@ import time
 from collections import Counter, deque
 from typing import Any, Callable
 
+# =============================================================================
+# Constants
+# =============================================================================
+
 WINDOW_S = 3600.0
 MIN_FAILURES = 3
 MIN_DEVICES = 2
 COOLDOWN_S = 3 * 3600.0
 
+
+# =============================================================================
+# Alarm
+# =============================================================================
 
 class FailureAlarm:
     """Remembers the last hour of sync failures. ``now`` is injectable for tests."""

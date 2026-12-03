@@ -1,4 +1,20 @@
 /**
+ * PSNP++ - Theme Tokens
+ * =====================
+ *
+ * The palette, tiers, ids, layout numbers and type stacks shared by the stylesheet
+ * and the positioning code, so a value changed here moves both together.
+ *
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
+ */
+
+// =============================================================================
+// Palette
+// =============================================================================
+
+/**
  * The palette, as four named groups.
  *
  * `bronze`, `gold` and `fault` are PSNP+'s own hex values, verbatim, so the two
@@ -29,6 +45,10 @@ export const TOKENS = {
   faultRgb: '186, 75, 71'
 };
 
+// =============================================================================
+// Tiers
+// =============================================================================
+
 /**
  * The metal each state can wear, and the colour of that metal.
  *
@@ -50,6 +70,10 @@ export const TIERS = {
 
 /** The settled tier: no metal, and the only one that lets the chip recede. */
 export const LOCKED_TIER = 'locked';
+
+// =============================================================================
+// Layout
+// =============================================================================
 
 export const INDICATOR_ID = 'psnppp-indicator';
 export const PANEL_ID = 'psnppp-panel';
@@ -74,6 +98,10 @@ export const CHIP_FALLBACK_SIZE = { width: 120, height: 26 };
 export const DOCK_SNAP_MS = 220;
 export const Z_LAYER = 99999;
 export const PLATE_SHADOW = '0 1px 4px rgba(0, 0, 0, .45)';
+
+// =============================================================================
+// Type
+// =============================================================================
 
 /**
  * Type, in three roles, none of them loaded over the network.

@@ -28,8 +28,14 @@
  * near-identical one-liners would be seven or eight separate patches, each able
  * to fail the build on its own, to say something the same wrapper says once.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
+
+// =============================================================================
+// Helpers
+// =============================================================================
 
 /**
  * Storage objects already guarded, and how to unguard them.
@@ -57,6 +63,10 @@ const approximateBytes = value => {
   }
 };
 
+// =============================================================================
+// Quota Detection
+// =============================================================================
+
 /**
  * Whether an error is the browser saying "no room", as opposed to any other
  * reason a write can fail.
@@ -83,6 +93,10 @@ export function describeStorageFailure({ key, error, bytes }) {
       + 'Clearing site data for psnprofiles.com will free it.'
     : `Could not save ${where} to browser storage: ${error?.message ?? 'unknown error'}.`;
 }
+
+// =============================================================================
+// Guard
+// =============================================================================
 
 /**
  * Wrap `setItem` and `removeItem` so failures are reported before they throw.

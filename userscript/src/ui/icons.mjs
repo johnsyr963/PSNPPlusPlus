@@ -2,12 +2,14 @@
  * PSNP++ - Icons
  * ==============
  *
- * The owner's gold icons as img elements for the chip and the panel. An icon
+ * The gold icons as img elements for the chip and the panel. An icon
  * is decoration beside a word that already says the same thing, so a page
  * that refuses data: images loses only the picture: the img hides itself and
  * the label stays.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { ICON_DATA } from './icon-data.mjs';

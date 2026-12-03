@@ -9,11 +9,18 @@
  * used instead of fetch because the sidecar is on a different origin than
  * psnprofiles.com and sends no CORS headers.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { DOC_VERSION } from './doc.mjs';
 
+// =============================================================================
+// Requests
+// =============================================================================
+
+/** A GM.xmlHttpRequest wrapped as a promise. */
 export function gmRequest(options) {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
@@ -40,6 +47,10 @@ function assertDocVersion(doc) {
     throw new Error(`Unsupported document version: ${doc?.version}`);
   }
 }
+
+// =============================================================================
+// Client
+// =============================================================================
 
 /**
  * A client for the sidecar's `lists` document.

@@ -7,7 +7,9 @@
  * Triggers are page load, a debounced local change, tab focus, and the chip
  * itself. There is no idle polling loop.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { createTreeLog } from './logging/treelog.mjs';
@@ -35,8 +37,17 @@ import {
 } from './ui/update-check.mjs';
 import { LAST_SYNC_KEY } from './constants/storage-keys.mjs';
 
+// =============================================================================
+// Constants
+// =============================================================================
+
 const CHANGE_DEBOUNCE_MS = 3000;
 
+// =============================================================================
+// Startup
+// =============================================================================
+
+/** Boot the script: migrate old storage, mount the chip, and start syncing. */
 export async function start() {
   // Before anything reads GM storage. An install that predates the PSNP++
   // rename has its endpoint, key, base and backups under the old psnpsync.*

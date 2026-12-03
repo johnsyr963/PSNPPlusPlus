@@ -7,10 +7,16 @@
  * The secret lives in GM storage rather than in the script file, so the script
  * itself can be committed and shared without leaking a credential.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { ENDPOINT_KEY, SECRET_KEY } from '../constants/storage-keys.mjs';
+
+// =============================================================================
+// Load And Save
+// =============================================================================
 
 // FORKING? CHANGE THIS. It is the author's server, and a build that keeps it
 // points every one of your users at a host they have no key for and you do not
@@ -19,16 +25,22 @@ import { ENDPOINT_KEY, SECRET_KEY } from '../constants/storage-keys.mjs';
 // the status chip's right-click menu, which is enough for testing.
 export const DEFAULT_ENDPOINT = 'https://trippixn.com/api/psnppp';
 
+/** The saved endpoint and sync key, with the default endpoint when none is saved. */
 export async function loadConfig() {
   const endpoint = await GM.getValue(ENDPOINT_KEY, DEFAULT_ENDPOINT);
   const key = await GM.getValue(SECRET_KEY, '');
   return { endpoint, key };
 }
 
+/** Persist the endpoint and sync key. */
 export async function saveConfig({ endpoint, key }) {
   await GM.setValue(ENDPOINT_KEY, endpoint);
   await GM.setValue(SECRET_KEY, key);
 }
+
+// =============================================================================
+// Endpoint Validation
+// =============================================================================
 
 /**
  * Is this an endpoint the sync key can safely be sent to?
@@ -73,6 +85,10 @@ export const INSECURE_ENDPOINT_MESSAGE =
   'That endpoint was not saved. The sync key is sent as a request header, so ' +
   'the endpoint must be https:// (http:// is allowed only for localhost or ' +
   '127.0.0.1).';
+
+// =============================================================================
+// Submitted Settings
+// =============================================================================
 
 /**
  * Everything a settings form is allowed to say about the stored key.

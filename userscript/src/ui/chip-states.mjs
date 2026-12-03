@@ -5,8 +5,14 @@
  * The states the status chip can be in: label, tier, click action and icon of each, and the hint a
  * tooltip adds per action.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
+
+// =============================================================================
+// States
+// =============================================================================
 
 /**
  * `action` is what a LEFT-CLICK does from that state, and it is the whole
@@ -66,6 +72,11 @@ export const STATES = {
 };
 
 
+// =============================================================================
+// Click Hints
+// =============================================================================
+
+/** What clicking the chip does in each state, shown as its tooltip hint. */
 export const CLICK_HINT = {
   sync: 'click to sync now, right-click for settings.',
   reload: 'click to reload the page, right-click for settings.',

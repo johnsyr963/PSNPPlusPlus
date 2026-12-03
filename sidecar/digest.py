@@ -14,8 +14,9 @@ memory only, as the tests run, and the digest then carries the uptime, which
 says what a restart cost. Eastern because that is the day the userscript's own daily backup keeps
 (backup.mjs, easternDay), so the two calendars agree.
 
-Author: Trippixn
-Server: discord.gg/syria
+Author:  Trippixn
+Website: trippixn.com/psnppp
+Server:  discord.gg/syria
 """
 
 from __future__ import annotations
@@ -29,6 +30,10 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable
 from zoneinfo import ZoneInfo
 
+# =============================================================================
+# Constants
+# =============================================================================
+
 DIGEST_ZONE = ZoneInfo("America/New_York")
 
 # What the day is counted in. A name outside this set is ignored by `bump`
@@ -36,6 +41,10 @@ DIGEST_ZONE = ZoneInfo("America/New_York")
 # typo there must not turn a sync into a 500.
 COUNTED = ("pushes", "pulls", "conflicts", "logs", "rejected", "faults", "errors")
 
+
+# =============================================================================
+# Helpers
+# =============================================================================
 
 def _hash(text: str) -> str:
     """A device label is never kept as itself: the state file holds this."""
@@ -45,6 +54,10 @@ def _hash(text: str) -> str:
 def today_eastern() -> str:
     return datetime.now(DIGEST_ZONE).date().isoformat()
 
+
+# =============================================================================
+# Counters
+# =============================================================================
 
 class Counters:
     """Thread-safe tallies of the day's work, saved to disk. `take` returns them and resets.
@@ -167,6 +180,10 @@ class Counters:
             print(f"[digest] state save failed: {error!r}", flush=True)
 
 
+# =============================================================================
+# Formatting
+# =============================================================================
+
 def next_midnight(now: datetime, zone: ZoneInfo = DIGEST_ZONE) -> datetime:
     """The next local midnight strictly after `now`.
 
@@ -244,6 +261,10 @@ def render_digest(
     ]
     return "Daily Digest", items, "📊"
 
+
+# =============================================================================
+# Digest
+# =============================================================================
 
 class DailyDigest:
     """Fires one digest at each local midnight, on a daemon thread.

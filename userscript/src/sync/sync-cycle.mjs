@@ -7,7 +7,9 @@
  * Every dependency is injected, so the whole cycle runs in node against fake
  * storage and a fake server — no browser needed for the tests that matter.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { toDoc, fromDoc, emptyDoc } from './doc.mjs';
@@ -17,8 +19,16 @@ import { LISTS_KEY } from '../constants/storage-keys.mjs';
 import { zeroDelta, summarizeDelta, dropLists } from './cycle-delta.mjs';
 import { planAdoptions, applyAdoptions, repointActiveList, reconcileActiveList } from './adopt.mjs';
 
+// =============================================================================
+// Constants
+// =============================================================================
+
 /** Exported so the log can say how many merges a conflict outlasted. */
 export const DEFAULT_MAX_ATTEMPTS = 3;
+
+// =============================================================================
+// Fingerprinting
+// =============================================================================
 
 /**
  * List-order-insensitive fingerprint of a set of lists.
@@ -85,6 +95,10 @@ function sameDoc(left, right) {
   return stableStringify(left) === stableStringify(right);
 }
 
+// =============================================================================
+// Snapshots
+// =============================================================================
+
 /**
  * Every local fact one attempt needs, taken from one point in time.
  *
@@ -142,6 +156,11 @@ function looksCorrupt(raw, syncable, remote) {
   return syncable.some(l => l.id == null) || remote.some(l => l.id == null);
 }
 
+// =============================================================================
+// Cycle
+// =============================================================================
+
+/** One full pull, merge and push, retried on conflict; returns the outcome for the chip and the log. */
 export async function runSyncCycle({
   storage,
   client,

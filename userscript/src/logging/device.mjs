@@ -10,8 +10,14 @@
  * browser and platform. The log is a Discord channel other people can read,
  * and a fingerprint has no business in it.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
+
+// =============================================================================
+// Tables
+// =============================================================================
 
 // Ordered: every Chromium browser also says "Chrome/" and "Safari/", so the
 // ones that add their own token are tested first and Safari last.
@@ -36,6 +42,10 @@ const PLATFORMS = [
   ['Macintosh', 'macOS'],
   ['Linux', 'Linux']
 ];
+
+// =============================================================================
+// Detection
+// =============================================================================
 
 /**
  * "Chrome on macOS" from a user agent string. Never throws: an empty or odd

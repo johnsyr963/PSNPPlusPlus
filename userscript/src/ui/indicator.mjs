@@ -8,7 +8,9 @@
  * list panel freely, and anything injected inside it would be destroyed. A
  * fixed-position element owned entirely by this script survives that.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { makeIcon, setIcon } from './icons.mjs';
@@ -19,6 +21,10 @@ import {
   EDGE_MARGIN, DRAG_THRESHOLD_PX, RESIZE_SETTLE_MS, FALLBACK_SIZE, finiteOr, clampAxis, clampToViewport,
   isUsablePosition, isDockSide, sideFor, dockedLeft
 } from './chip-geometry.mjs';
+
+// =============================================================================
+// Position Storage
+// =============================================================================
 
 const readPosition = async () => {
   const stored = await GM.getValue(POSITION_KEY, null);
@@ -34,6 +40,10 @@ const readPosition = async () => {
 };
 
 const writePosition = async position => GM.setValue(POSITION_KEY, position);
+
+// =============================================================================
+// Indicator
+// =============================================================================
 
 /**
  * The status chip.
@@ -64,7 +74,7 @@ export function createIndicator({
   rail.setAttribute('aria-hidden', 'true');
   element.appendChild(rail);
 
-  // The owner's gold icon for the state, before the word (2026-12-03).
+  // The gold icon for the state, before the word (2026-12-03).
   const icon = makeIcon(document, STATES.idle.icon);
   element.appendChild(icon);
 

@@ -16,7 +16,9 @@
  *   python3 -m http.server 8777 --bind 127.0.0.1 &
  *   node scripts/preview.mjs out.png
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { chromium } from 'playwright';

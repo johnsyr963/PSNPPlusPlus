@@ -20,7 +20,9 @@
  *   node scripts/make-icon.mjs
  *   npm uninstall playwright
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { chromium } from 'playwright';

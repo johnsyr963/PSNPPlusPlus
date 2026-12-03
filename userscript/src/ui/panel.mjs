@@ -24,7 +24,9 @@
  * surfaced those as `window.alert`; swallowing them here instead would take the
  * escape hatch's only error channel away.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { describeStoredKey } from '../storage/config.mjs';
@@ -33,11 +35,20 @@ import { clampAxis } from './chip-geometry.mjs';
 import { stamp, countOf, sinceLabel, describeFailure } from './panel-text.mjs';
 import { PANEL_ID, PANEL_WIDTH_PX, EDGE_INSET_PX, CHIP_FALLBACK_SIZE } from './theme.mjs';
 
+// =============================================================================
+// Constants
+// =============================================================================
+
 const TABS = [
   { name: 'sync', label: 'Sync', icon: 'sync-tab' },
   { name: 'backups', label: 'Backups', icon: 'backups-tab' }
 ];
 
+// =============================================================================
+// Panel
+// =============================================================================
+
+/** Build the settings panel DOM and wire its tabs and buttons. */
 export function createSettingsPanel({
   doc = globalThis.document,
   anchor = null,

@@ -5,12 +5,22 @@
  * What the status chip says about a finished cycle: the one-line delta, the state and tooltip a result maps to,
  * the painter that keeps the reload and update offers alive, and the insecure-endpoint warning.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { isAllowedEndpoint } from '../storage/config.mjs';
 
+// =============================================================================
+// Helpers
+// =============================================================================
+
 const countOf = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+// =============================================================================
+// Describing Results
+// =============================================================================
 
 /**
  * A cycle's delta as one short human phrase, e.g. "+3 games, -1 list linked".
@@ -78,6 +88,10 @@ export function describeSyncResult(result) {
   }
   return { state: 'conflict', detail: 'Could not settle — try again' };
 }
+
+// =============================================================================
+// Painter
+// =============================================================================
 
 /**
  * Wraps `indicator.setState` so that `reload` and `update` are each STICKY
@@ -159,6 +173,10 @@ export function createIndicatorPainter(setState) {
     setState(state, detail);
   };
 }
+
+// =============================================================================
+// Endpoint Warning
+// =============================================================================
 
 // Names the panel, not the numbered prompt menu it replaced: "choose 1" was an
 // instruction for a dialog that no longer exists, and this tooltip is the only

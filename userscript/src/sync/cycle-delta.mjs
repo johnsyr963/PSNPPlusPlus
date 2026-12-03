@@ -5,8 +5,14 @@
  * What one sync cycle did, counted: the zero delta for a cycle that wrote nothing, the summary of a merge and
  * the removal of frozen lists from a document.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
+
+// =============================================================================
+// Constants
+// =============================================================================
 
 const ZERO_DELTA = {
   listsAdded: 0, listsRemoved: 0, gamesAdded: 0, gamesRemoved: 0, listsLinked: 0
@@ -14,6 +20,10 @@ const ZERO_DELTA = {
 
 /** How many game titles a single delta will name. See summarizeDelta. */
 const NAMED_GAME_LIMIT = 20;
+
+// =============================================================================
+// Summaries
+// =============================================================================
 
 /**
  * The delta for a cycle that wrote nothing.
@@ -104,6 +114,10 @@ export function summarizeDelta(before, after, renames) {
 
   return delta;
 }
+
+// =============================================================================
+// List Removal
+// =============================================================================
 
 /** A copy of `doc` with the given list ids removed. */
 export function dropLists(doc, ids) {

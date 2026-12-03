@@ -5,6 +5,21 @@
  * The whole visual language of the widget: four trophy metals over graphite,
  * one engraved type treatment, and one scoped stylesheet.
  *
+ *
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
+ */
+
+import { CHIP_CSS } from './theme-css-chip.mjs';
+import { PANEL_CSS } from './theme-css-panel.mjs';
+import { EXTRAS_CSS } from './theme-css-extras.mjs';
+
+// =============================================================================
+// Design Notes
+// =============================================================================
+
+/*
  * WHY THESE COLOURS. This script lives on psnprofiles.com, beside PSNP+, whose
  * own palette is greys plus gold and bronze (#e0e0e0 / #646464 / #292b2d /
  * #f0c117 / #E2AA51 / #DD8301 / #a77b34) with #ba4b47 for errors — a trophy
@@ -35,15 +50,13 @@
  * "obviously broken" — a blue underlined TRIPPIXN.COM in a graphite footer
  * reads as a bug. Nothing else here gets one; if a third is ever tempting,
  * that is a sign the widget is fighting the page rather than sitting on it.
- *
- * Author: Trippixn · trippixn.com · discord.gg/syria
  */
 
-import { CHIP_CSS } from './theme-css-chip.mjs';
-import { PANEL_CSS } from './theme-css-panel.mjs';
-import { EXTRAS_CSS } from './theme-css-extras.mjs';
-
 export * from './theme-tokens.mjs';
+
+// =============================================================================
+// Stylesheet
+// =============================================================================
 
 const STYLE_ID = 'psnppp-style';
 
@@ -51,6 +64,10 @@ const STYLE_ID = 'psnppp-style';
 const styled = new WeakSet();
 
 export const CSS = CHIP_CSS + PANEL_CSS + EXTRAS_CSS;
+
+// =============================================================================
+// Installing
+// =============================================================================
 
 /**
  * Put the stylesheet in the document, once.

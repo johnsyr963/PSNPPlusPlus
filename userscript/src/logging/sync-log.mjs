@@ -5,13 +5,19 @@
  * The Discord trees a sync cycle, a backup, a restore or a halt posts: what is worth a line, the rows each one
  * carries, and the once-a-day latches that keep a repeating fault from drowning the log.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { DEFAULT_MAX_ATTEMPTS } from '../sync/sync-cycle.mjs';
 import { easternDay } from '../storage/backup.mjs';
 import { describeDelta, deltaIsEmpty } from '../ui/chip-text.mjs';
 import { HALT_LOG_KEY, STARTUP_LOG_KEY } from '../constants/storage-keys.mjs';
+
+// =============================================================================
+// Constants
+// =============================================================================
 
 /** One "Script Started" per this window, not one per page view. */
 const STARTUP_LOG_INTERVAL_MS = 6 * 60 * 60 * 1000;
@@ -30,6 +36,10 @@ const STARTUP_LOG_INTERVAL_MS = 6 * 60 * 60 * 1000;
  */
 const gameRows = named => (named ?? []).map(g => ['Game', `${g.title} (${g.list})`]);
 
+// =============================================================================
+// Cycle Logging
+// =============================================================================
+
 /**
  * Is there anything about this cycle worth a log line?
  *
@@ -45,6 +55,7 @@ export function shouldLogCycle(result) {
   return result.changed === true || !deltaIsEmpty(result.localDelta);
 }
 
+/** Log one finished sync cycle. */
 export function logCycle(log, result) {
   // TWO deltas, because they answer different questions and only one of them
   // is about the person reading the log.
@@ -122,6 +133,10 @@ export function restoreLogRows(id, restored) {
   ];
 }
 
+// =============================================================================
+// Outcome Logging
+// =============================================================================
+
 /**
  * Which fault, if any, a finished cycle is — the key the dedupe latch uses.
  *
@@ -169,11 +184,15 @@ export function logOutcome(log, result) {
   }
 }
 
+// =============================================================================
+// Daily And Startup Logs
+// =============================================================================
+
 /**
  * Should this halt be logged? Once per cause per Eastern day per device.
  *
- * The page latch alone let every page load post the same ❌ again (owner,
- * 2026-12-03: three identical trees in a row). A storage failure answers yes,
+ * The page latch alone let every page load post the same ❌ again (2026-12-03: three
+ * identical trees in a row). A storage failure answers yes,
  * because a halt that is never reported is worse than one reported twice.
  */
 export async function claimDailyLog(fault, now, { getValue, setValue }) {

@@ -28,10 +28,15 @@
 #     rollback waiting to be mistaken for a fix, so the guard refuses and says
 #     so rather than "healing" production to an older release.
 #
-# Author: Trippixn
-# Server: discord.gg/syria
+# Author:  Trippixn
+# Website: trippixn.com/psnppp
+# Server:  discord.gg/syria
 
 set -euo pipefail
+
+# =============================================================================
+# Settings
+# =============================================================================
 
 PRISTINE="/var/lib/psnppp/published"
 WEBROOT="/var/www/psnppp"
@@ -44,6 +49,10 @@ HEALTH_PATH="/api/psnppp/health"
 HEALTH_EXPECT='"status":"ok"'
 
 STATE_DIR="/var/lib/psnppp"
+
+# =============================================================================
+# Helpers
+# =============================================================================
 
 # journald reads a leading <N> as a syslog priority, so a healthy run can be
 # silent at notice level while repairs and failures stay visible. Without this
@@ -70,7 +79,10 @@ version_in() {
   [[ $1 =~ $re ]] && printf '%s' "${BASH_REMATCH[1]}"
 }
 
-# ---- what SHOULD be live -----------------------------------------------------
+# =============================================================================
+# What SHOULD Be Live
+# =============================================================================
+
 for f in "${FILES[@]}"; do
   [ -s "$PRISTINE/$f" ] \
     || die "no pristine copy at $PRISTINE/$f — cannot verify or repair. Re-run 'npm run release'."
@@ -85,7 +97,10 @@ EXPECTED_VERSION="$(version_of "$PRISTINE/psnppp.meta.js")"
 install -d -m 755 "$WEBROOT" \
   || die "cannot create $WEBROOT — read-only filesystem, or the disk is full."
 
-# ---- refuse to roll production back ------------------------------------------
+# =============================================================================
+# Refuse To Roll Production Back
+# =============================================================================
+
 # cmp is direction-blind, so without this the guard will happily overwrite a
 # NEWER live release with an older pristine copy and log it as a repair. That is
 # reachable today: a hand-publish straight to the web root does not refresh the
@@ -96,7 +111,10 @@ if [ -n "$LIVE_VERSION" ] && [ "$LIVE_VERSION" != "$EXPECTED_VERSION" ] \
   die "REFUSING TO REPAIR: $WEBROOT serves v$LIVE_VERSION, which is NEWER than the pristine v$EXPECTED_VERSION. Restoring would DOWNGRADE the live site. Someone published without refreshing $PRISTINE. Fix with: cp $WEBROOT/psnppp.{user,meta}.js $PRISTINE/"
 fi
 
-# ---- 1. the files on disk ----------------------------------------------------
+# =============================================================================
+# The Files On Disk
+# =============================================================================
+
 repaired=0
 for f in "${FILES[@]}"; do
   if [ -s "$WEBROOT/$f" ] && cmp -s "$PRISTINE/$f" "$WEBROOT/$f"; then
@@ -123,7 +141,10 @@ for f in "${FILES[@]}"; do
   repaired=1
 done
 
-# ---- 2. what the internet actually gets --------------------------------------
+# =============================================================================
+# What The Internet Actually Gets
+# =============================================================================
+
 serving_ok=1
 unreachable=0
 curl_err="$(mktemp)"
@@ -174,7 +195,10 @@ if [ "$unreachable" -eq 1 ]; then
   die "could not reach $BASE_URL from this host — network, DNS or TLS here. The files on disk are $([ "$repaired" -eq 1 ] && echo restored || echo correct); nothing was concluded about nginx."
 fi
 
-# ---- 3. the API behind those URLs ---------------------------------------------
+# =============================================================================
+# The API Behind Those URLs
+# =============================================================================
+
 # The two checks above pass with the sidecar completely dead: the artifacts are
 # static files served by nginx, and they keep being served whatever happened to
 # uvicorn. That gap was real — stopping psnppp.service and running this script
@@ -202,7 +226,10 @@ case "$health" in
   *) die "SIDECAR WRONG: $BASE_URL$HEALTH_PATH answered without $HEALTH_EXPECT — first bytes: $(printf '%.60s' "$health"). Either the app is broken or nginx stopped routing /api/psnppp/ and this is the SPA catch-all." ;;
 esac
 
-# ---- 4. a repair that keeps happening is not a repair ------------------------
+# =============================================================================
+# A Repair That Keeps Happening Is Not A Repair
+# =============================================================================
+
 # Restoring the files every 15 minutes forever would keep the URL up while
 # quietly losing the fight, exiting 0 each time. Two in a row means something is
 # actively deleting them and copying files back is hiding it.

@@ -9,7 +9,9 @@
  * on the device first goes somewhere safe: readable lists into a backup,
  * unreadable bytes into their own GM value.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { fromDoc } from '../sync/doc.mjs';

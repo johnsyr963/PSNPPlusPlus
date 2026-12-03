@@ -11,8 +11,9 @@
 #   npm run secrets:seal   encrypt the env files into secrets/*.age
 #   npm run secrets:open   decrypt secrets/*.age back to their places
 #
-# Author: Trippixn
-# Server: discord.gg/syria
+# Author:  Trippixn
+# Website: trippixn.com/psnppp
+# Server:  discord.gg/syria
 
 set -euo pipefail
 

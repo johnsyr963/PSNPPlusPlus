@@ -5,8 +5,9 @@
 #
 # Bump, test, build, publish, and verify a userscript release end to end.
 #
-# Author: Trippixn
-# Server: discord.gg/syria
+# Author:  Trippixn
+# Website: trippixn.com/psnppp
+# Server:  discord.gg/syria
 #
 # Usage:  scripts/release.sh [patch|minor|major]   (default: patch)
 #         scripts/release.sh patch --dry-run       (everything except publishing)
@@ -56,6 +57,11 @@ WEBROOT="${PSNPPP_WEBROOT:-/var/www/psnppp}"
 # so a file-write bug in an internet-facing service cannot reach the bytes that
 # get published to a JavaScript URL every browser auto-executes.
 PRISTINE="${PSNPPP_PRISTINE:-/var/lib/psnppp/published}"
+
+# =============================================================================
+# Settings
+# =============================================================================
+
 CURL_TIMEOUT=20
 
 [ -n "$VPS" ] && [ -n "$BASE_URL" ] || {
@@ -67,6 +73,10 @@ CURL_TIMEOUT=20
 
 cd "$REPO"
 
+# =============================================================================
+# Clean Tree
+# =============================================================================
+
 echo "=== 1. clean tree? ==="
 if [ -n "$(git status --porcelain)" ]; then
   echo "ABORT: uncommitted changes. Commit first — a release must be reproducible from git."
@@ -74,6 +84,10 @@ if [ -n "$(git status --porcelain)" ]; then
   exit 1
 fi
 echo "clean"
+
+# =============================================================================
+# Tests
+# =============================================================================
 
 echo "=== 2. tests (gate) ==="
 # One run, not two. The old shape piped the first run into grep and put the
@@ -86,14 +100,26 @@ fi
 grep -E "^. (pass|fail)" /tmp/psnppp-jstest.log || echo "(test reporter format changed — summary not parsed)"
 ( cd sidecar && .venv/bin/python -m pytest tests/ -q ) || { echo "ABORT: Python suite failed"; exit 1; }
 
+# =============================================================================
+# Version Bump
+# =============================================================================
+
 echo "=== 3. bump version ($BUMP) ==="
 OLD_VERSION="$(node -p "require('./package.json').version")"
 npm version "$BUMP" --no-git-tag-version >/dev/null
 NEW_VERSION="$(node -p "require('./package.json').version")"
 echo "$OLD_VERSION -> $NEW_VERSION"
 
+# =============================================================================
+# Build
+# =============================================================================
+
 echo "=== 4. build ==="
 npm run build
+
+# =============================================================================
+# Artifact Checks
+# =============================================================================
 
 echo "=== 5. verify the artifacts carry the new version ==="
 for f in dist/psnppp.user.js dist/psnppp.meta.js; do
@@ -125,6 +151,10 @@ if [ "$DRY_RUN" = "--dry-run" ]; then
   exit 0
 fi
 
+# =============================================================================
+# Release Commit
+# =============================================================================
+
 echo "=== 6. commit the release ==="
 # Name the paths. `git add -A` here would sweep in whatever else happens to be
 # sitting in the tree — editor scratch, tooling working directories, notes —
@@ -140,6 +170,10 @@ if [ -n "$(git status --porcelain --untracked-files=all | grep -v '^M ')" ]; the
   exit 1
 fi
 git commit -q -m "Release v$NEW_VERSION"
+
+# =============================================================================
+# Publish
+# =============================================================================
 
 echo "=== 7. publish ==="
 # ORDER MATTERS. The on-box guard treats $PRISTINE as authoritative and restores
@@ -166,6 +200,10 @@ ssh -i "$KEY" "$VPS" "set -e
   install -m 644 '$PRISTINE'/psnppp.meta.js '$WEBROOT'/.psnppp.meta.js.tmp
   mv -f '$WEBROOT'/.psnppp.user.js.tmp '$WEBROOT'/psnppp.user.js
   mv -f '$WEBROOT'/.psnppp.meta.js.tmp '$WEBROOT'/psnppp.meta.js"
+
+# =============================================================================
+# Live Verification
+# =============================================================================
 
 echo "=== 8. verify live ==="
 # Whether the publish worked and whether THIS MACHINE can reach the internet
@@ -238,6 +276,10 @@ if [ "$user_rc" -ne 0 ]; then
 else
   echo "live user.js = byte-identical to dist ($(wc -c < dist/psnppp.user.js) bytes)"
 fi
+
+# =============================================================================
+# Sync API Route
+# =============================================================================
 
 echo "=== 9. sync API still routed ==="
 # Assert the BODY, not the status. If the host puts an SPA catch-all in front of

@@ -31,8 +31,9 @@ Bound to loopback only; nginx terminates TLS and proxies /api/psnppp/.
 No CORS middleware — the only client is a userscript using GM_xmlhttpRequest,
 which is not subject to CORS.
 
-Author: Trippixn
-Server: discord.gg/syria
+Author:  Trippixn
+Website: trippixn.com/psnppp
+Server:  discord.gg/syria
 """
 
 from __future__ import annotations
@@ -67,6 +68,10 @@ from store import (
 )
 
 
+# =============================================================================
+# Setup
+# =============================================================================
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Startup: report the store's state and start the daily digest.
@@ -79,6 +84,10 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="PSNP++", docs_url=None, redoc_url=None, lifespan=lifespan)
+
+# =============================================================================
+# Shared State
+# =============================================================================
 
 # Reads PSNPPP_LOG_WEBHOOK from the environment. Unset means logging is simply
 # off — no webhook, no queue, no thread — rather than an error on every event.
@@ -98,6 +107,10 @@ REJECTION_REPEAT_S = 600.0
 _rejections_lock = threading.Lock()
 _recent_rejections: dict[tuple[str, str], float] = {}
 
+
+# =============================================================================
+# Auth And Lookups
+# =============================================================================
 
 def _sync_key() -> str:
     return os.environ.get("PSNP_SYNC_KEY", "")
@@ -205,6 +218,10 @@ def _on_startup() -> None:
         DIGEST.start()
 
 
+# =============================================================================
+# Request Logging
+# =============================================================================
+
 def _client_tag(request: Request) -> str:
     """A short, stable, non-reversible tag for the caller's address.
 
@@ -297,6 +314,10 @@ def _conflict(document: str, row: tuple[int, int, str] | None) -> JSONResponse:
     )
 
 
+# =============================================================================
+# Models
+# =============================================================================
+
 class PutState(BaseModel):
     baseRevision: int
     doc: dict[str, Any]
@@ -336,6 +357,10 @@ def _count_log_event(title: str, emoji: str, items: list[tuple[str, Any]]) -> No
     except Exception as error:
         print(f"[app] digest count failed: {error!r}", flush=True)
 
+
+# =============================================================================
+# Routes
+# =============================================================================
 
 @app.post("/api/psnppp/log")
 def post_log(
@@ -377,6 +402,7 @@ def get_state(
     document: str = Query(default=DEFAULT_DOCUMENT),
     x_sync_key: str | None = Header(default=None),
 ) -> dict[str, Any]:
+    """The current revision and document for a pull."""
     _require_key(x_sync_key)
     _require_document(document)
     COUNTERS.bump("pulls")
@@ -395,6 +421,7 @@ def put_state(
     document: str = Query(default=DEFAULT_DOCUMENT),
     x_sync_key: str | None = Header(default=None),
 ) -> Any:
+    """Accept a push when its base revision is current, else answer 409 with the current one."""
     _require_key(x_sync_key)
     _require_document(document)
 

@@ -5,7 +5,9 @@
  * Opening the settings panel and everything it does on the page's behalf: reading its data, saving credentials,
  * restoring a backup or the server copy, the first-run adoption prompt, and the chip's left-click.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { createTreeLog, sendTreeWithin } from '../logging/treelog.mjs';
@@ -21,6 +23,10 @@ import { describeFailure } from './panel-text.mjs';
 import { currentScriptVersion } from './update-check.mjs';
 import { LAST_SYNC_KEY } from '../constants/storage-keys.mjs';
 
+// =============================================================================
+// Constants
+// =============================================================================
+
 /**
  * How long a restore waits for its own log line before reloading the page.
  * The reload cancels any request still in flight, so the line is awaited —
@@ -28,6 +34,11 @@ import { LAST_SYNC_KEY } from '../constants/storage-keys.mjs';
  */
 const RESTORE_LOG_WAIT_MS = 1500;
 
+// =============================================================================
+// Adoption Prompt
+// =============================================================================
+
+/** Ask the user to approve the planned list adoptions; resolves true to go ahead. */
 export async function confirmAdoptions(adoptions) {
   const names = adoptions.map(a => `• ${a.name}`).join('\n');
   return window.confirm(
@@ -36,6 +47,10 @@ export async function confirmAdoptions(adoptions) {
     'Choose Cancel to keep them separate.'
   );
 }
+
+// =============================================================================
+// Panel State
+// =============================================================================
 
 /**
  * The one panel that may be open at a time, so a second right-click closes the
@@ -50,6 +65,10 @@ let activePanel = null;
  * there is nothing on screen yet.
  */
 const PENDING_PANEL = { close() {} };
+
+// =============================================================================
+// Restoring
+// =============================================================================
 
 /**
  * The Backups tab's server row: write the server's lists over this device's.
@@ -83,6 +102,10 @@ async function restoreFromServer(config) {
     return { ok: false, message };
   }
 }
+
+// =============================================================================
+// Opening
+// =============================================================================
 
 /**
  * Settings: re-enter credentials, review recent syncs, or roll back to a
@@ -234,6 +257,10 @@ export async function openSettings({ chip = null } = {}) {
   }
 }
 
+// =============================================================================
+// Panel Data
+// =============================================================================
+
 /**
  * Everything the panel needs, read concurrently, with each read's failure
  * confined to its own value.
@@ -266,6 +293,10 @@ async function loadPanelData() {
   ];
 }
 
+// =============================================================================
+// Sync Now
+// =============================================================================
+
 /**
  * What a left-click on the chip does.
  *
@@ -287,6 +318,10 @@ export async function handleSyncNowClick({ loadConfig, openSettings, sync }) {
   }
   await sync();
 }
+
+// =============================================================================
+// Stats
+// =============================================================================
 
 /**
  * The Sync tab's stats row for this device: {syncedAt, revision, lists, games}.

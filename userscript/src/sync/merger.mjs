@@ -8,12 +8,18 @@
  * returns new ones. All the risk in this project lives in this file, so it is
  * kept isolated and exhaustively unit-tested.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { DOC_VERSION } from './doc.mjs';
 
 export const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+
+// =============================================================================
+// Helpers
+// =============================================================================
 
 const clone = value => JSON.parse(JSON.stringify(value));
 
@@ -64,6 +70,10 @@ function sameRecord(a, b) {
 function sameOrder(a, b) {
   return a.length === b.length && a.every((id, i) => id === b[i]);
 }
+
+// =============================================================================
+// Stamping
+// =============================================================================
 
 /**
  * Fill in updatedAt stamps and derive tombstones by diffing local against base.
@@ -128,6 +138,10 @@ export function stampChanges(base, local, now) {
 
   return out;
 }
+
+// =============================================================================
+// Merging
+// =============================================================================
 
 /** Per-game-id maximum of two tombstone maps. */
 function mergeTombstones(left = {}, right = {}) {
@@ -244,6 +258,10 @@ function mergeList(localNode, remoteNode) {
     deletedAt: null
   };
 }
+
+// =============================================================================
+// Entry Points
+// =============================================================================
 
 /**
  * Three-way merge. `local` must already have been through stampChanges, so its

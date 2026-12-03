@@ -11,15 +11,21 @@
  * must not be rationed. Kept in GM storage rather than localStorage so a PSNP+
  * reset cannot take the backups with it.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { BACKUP_INDEX_KEY as INDEX_KEY, BACKUP_ID_PREFIX } from '../constants/storage-keys.mjs';
 
+// =============================================================================
+// Constants
+// =============================================================================
+
 /**
  * How many pre-merge snapshots to keep, newest first, oldest evicted.
  *
- * Three, not five, and the owner's reasoning was right: these are a short undo
+ * Three, not five: these are a short undo
  * for the last few minutes, not an archive, and five rows of near-identical
  * timestamps is a wall to read past in a panel opened to check one thing.
  *
@@ -33,6 +39,10 @@ import { BACKUP_INDEX_KEY as INDEX_KEY, BACKUP_ID_PREFIX } from '../constants/st
  * nowhere but a local snapshot. That is why lossy writes bypass the daily gate.
  */
 export const MAX_BACKUPS = 3;
+
+// =============================================================================
+// Saving
+// =============================================================================
 
 /**
  * Which entries survive the cap, and which fall off. Pure — decides nothing
@@ -104,6 +114,10 @@ export async function saveBackup(lists, now = Date.now(), { protect = null } = {
   return id;
 }
 
+// =============================================================================
+// Listing
+// =============================================================================
+
 /**
  * The snapshots worth showing, newest first.
  *
@@ -122,6 +136,10 @@ export async function saveBackup(lists, now = Date.now(), { protect = null } = {
 export async function listBackups() {
   return trim(await GM.getValue(INDEX_KEY, [])).keep;
 }
+
+// =============================================================================
+// Daily Backup
+// =============================================================================
 
 /**
  * The calendar day a timestamp falls on in New York, as `YYYY-MM-DD`, or null
@@ -148,6 +166,7 @@ export async function listBackups() {
  * take the entire userscript down rather than just this feature.
  */
 let easternDayFormat;
+/** The America/New_York calendar day of a timestamp, as YYYY-MM-DD. */
 export function easternDay(at) {
   if (!Number.isFinite(at)) return null;
   try {
@@ -193,6 +212,10 @@ export async function saveDailyBackup(lists, now = Date.now(), { force = false }
   if (today != null && last === today) return null;
   return saveBackup(lists, now);
 }
+
+// =============================================================================
+// Restoring
+// =============================================================================
 
 /**
  * The lists held in one snapshot, as they were when it was taken.

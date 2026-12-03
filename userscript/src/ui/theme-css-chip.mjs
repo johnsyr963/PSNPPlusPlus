@@ -1,4 +1,20 @@
+/**
+ * PSNP++ - Chip Styles
+ * ====================
+ *
+ * The stylesheet's reset, generated tier rules and the floating chip, including
+ * its drag, dock and pop motion.
+ *
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
+ */
+
 import { CHIP_FALLBACK_SIZE, TOKENS, TIERS, LOCKED_TIER, INDICATOR_ID, PANEL_ID, EDGE_INSET_PX, DOCK_SNAP_MS, Z_LAYER, PLATE_SHADOW, TYPE } from './theme-tokens.mjs';
+
+// =============================================================================
+// Tier Rules
+// =============================================================================
 
 const t = TOKENS;
 
@@ -13,6 +29,10 @@ const litTiers = Object.keys(TIERS)
   .filter(tier => tier !== LOCKED_TIER)
   .map(tier => `#${INDICATOR_ID}.psnppp-tier-${tier}`)
   .join(',\n');
+
+// =============================================================================
+// Chip Styles
+// =============================================================================
 
 export const CHIP_CSS = `
 /* A reset that cannot leak: the universal selector is fenced behind our own

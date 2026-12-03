@@ -10,8 +10,14 @@
  * updatedAt stamps and tombstones, and keeps the display order in a separate
  * gameOrder array so custom sorting survives the round trip.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
+
+// =============================================================================
+// Constants
+// =============================================================================
 
 export const DOC_VERSION = 1;
 
@@ -21,6 +27,11 @@ const META_FIELDS = [
   'orderBy', 'direction', 'note', 'timestamp'
 ];
 
+// =============================================================================
+// Conversion
+// =============================================================================
+
+/** A document with no lists. */
 export function emptyDoc() {
   return { version: DOC_VERSION, lists: {} };
 }
@@ -30,6 +41,7 @@ export function isRemoteList(list) {
   return typeof list.url === 'string' && list.url !== '';
 }
 
+/** Split lists into the ones that sync and the PSNP+ remote lists that never do. */
 export function splitRemote(lists) {
   const syncable = [];
   const remote = [];
@@ -39,6 +51,7 @@ export function splitRemote(lists) {
   return { syncable, remote };
 }
 
+/** Build the synced document from the local list array. */
 export function toDoc(lists) {
   const doc = emptyDoc();
   for (const list of splitRemote(lists).syncable) {
@@ -62,6 +75,7 @@ export function toDoc(lists) {
   return doc;
 }
 
+/** Turn a synced document back into the local list array. */
 export function fromDoc(doc) {
   const lists = [];
   for (const [listId, node] of Object.entries(doc.lists)) {

@@ -12,10 +12,16 @@
  * Only unambiguous matches are proposed: the name must occur exactly once on
  * each side, and neither list may already be present on the other side by ID.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { SCRIPT_STATE_KEY } from '../constants/storage-keys.mjs';
+
+// =============================================================================
+// Helpers
+// =============================================================================
 
 const clone = value => JSON.parse(JSON.stringify(value));
 
@@ -38,6 +44,11 @@ function indexByName(doc) {
   return byName;
 }
 
+// =============================================================================
+// Planning And Applying
+// =============================================================================
+
+/** Match same-named lists across two documents so the same list is not synced twice under different ids. */
 export function planAdoptions(localDoc, remoteDoc) {
   const remoteByName = indexByName(remoteDoc);
   const localByName = indexByName(localDoc);
@@ -91,6 +102,10 @@ export function applyAdoptions(localDoc, adoptions) {
   return out;
 }
 
+// =============================================================================
+// Active List
+// =============================================================================
+
 /**
  * PSNP+ bookmarks the list you last used, by id, in its own storage key.
  *
@@ -122,6 +137,7 @@ export function applyAdoptions(localDoc, adoptions) {
  */
 export const ACTIVE_LIST_FIELD = 'lastActiveGameList';
 
+/** Point the active-list setting at the surviving id after an adoption. */
 export function repointActiveList(storage, adoptions) {
   if (!Array.isArray(adoptions) || adoptions.length === 0) return false;
   try {

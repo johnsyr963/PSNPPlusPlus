@@ -23,7 +23,9 @@
  * are per-webhook concerns, and a browser tab cannot coordinate them: close the
  * tab and any client-side queue goes with it.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { gmRequest } from '../sync/sync-client.mjs';
@@ -33,7 +35,15 @@ import { gmRequest } from '../sync/sync-client.mjs';
 // deliberately NOT duplicated here: two copies of a routing table that nothing
 // compares is a drift waiting to happen.
 
+// =============================================================================
+// Constants
+// =============================================================================
+
 const REQUEST_TIMEOUT_MS = 10000;
+
+// =============================================================================
+// Sending
+// =============================================================================
 
 /**
  * Post one tree. Returns a promise that always resolves — never rejects.
@@ -107,6 +117,10 @@ export function sendTreeWithin(args, maxWaitMs) {
     });
   });
 }
+
+// =============================================================================
+// Logger
+// =============================================================================
 
 /**
  * Bind a logger to one configuration.

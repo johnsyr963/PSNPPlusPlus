@@ -1,3 +1,14 @@
+/**
+ * PSNP++ - Panel Styles
+ * =====================
+ *
+ * The stylesheet for the settings panel: frame, tabs, rows, buttons and footer.
+ *
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
+ */
+
 import { TOKENS, INDICATOR_ID, PANEL_ID, PANEL_WIDTH_PX, EDGE_INSET_PX, Z_LAYER, TYPE } from './theme-tokens.mjs';
 
 const t = TOKENS;

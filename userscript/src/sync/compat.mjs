@@ -37,7 +37,9 @@
  * a cosmetic annoyance. A dependency that already fails safe on its own belongs
  * at its own call site, not here.
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 import { LISTS_KEY, SCRIPT_STATE_KEY, PSNP_PLUS_VERSION_KEY } from '../constants/storage-keys.mjs';
@@ -51,6 +53,10 @@ import { isRemoteList } from './doc.mjs';
  * own version, not a guess of ours. (`GM_info` describes OUR script and says
  * nothing about theirs.)
  */
+
+// =============================================================================
+// Helpers
+// =============================================================================
 
 /** A value that can key a document and survive `String()` round trips. */
 const isIdentity = value => typeof value === 'string' || typeof value === 'number';
@@ -69,6 +75,10 @@ function readRaw(storage, key) {
     return null;
   }
 }
+
+// =============================================================================
+// Version Reading
+// =============================================================================
 
 /**
  * Which PSNP+ ran here last, or null if that cannot be read.
@@ -91,6 +101,10 @@ export function readPsnpPlusVersion(storage) {
     return null;
   }
 }
+
+// =============================================================================
+// Verdicts
+// =============================================================================
 
 /**
  * The assumptions, in the order a list is walked.
@@ -115,6 +129,10 @@ const incompatible = (code, version) => ({ ok: false, code, reason: REASONS[code
 const DEFER = Symbol('defer');
 /** A 📡 list: split off, written back verbatim, never converted. */
 const REMOTE = Symbol('remote');
+
+// =============================================================================
+// Checks
+// =============================================================================
 
 /**
  * Check one recovered list. Returns a code, DEFER, REMOTE, or null (understood).
@@ -234,6 +252,10 @@ export function checkPsnpPlusCompat(storage) {
   }
 }
 
+// =============================================================================
+// Reporting
+// =============================================================================
+
 /**
  * What the chip says when syncing is paused.
  *
@@ -253,6 +275,10 @@ export function describeIncompatibility(result) {
     'changed, so your lists are untouched. Syncing resumes once PSNP++ understands ' +
     'the new format.';
 }
+
+// =============================================================================
+// Recording
+// =============================================================================
 
 /**
  * Note in the console when PSNP+ itself has been updated.

@@ -19,14 +19,23 @@
 # and runs as root; a file-write bug in it must not be able to reach the copies
 # that exist to survive exactly that.
 #
-# Author: Trippixn
-# Server: discord.gg/syria
+# Author:  Trippixn
+# Website: trippixn.com/psnppp
+# Server:  discord.gg/syria
 
 set -euo pipefail
+
+# =============================================================================
+# Settings
+# =============================================================================
 
 DB="${PSNPPP_DB:-/root/psnppp/state.db}"
 DEST="${PSNPPP_BACKUP_DIR:-/var/lib/psnppp/backups}"
 KEEP_DAYS="${PSNPPP_BACKUP_KEEP_DAYS:-14}"
+
+# =============================================================================
+# Helpers
+# =============================================================================
 
 # The leading <N> is a syslog priority journald reads and strips. It is not
 # decoration: the unit sets LogLevelMax=notice so a successful daily backup
@@ -40,6 +49,10 @@ KEEP_DAYS="${PSNPPP_BACKUP_KEEP_DAYS:-14}"
 # `journalctl -u psnppp-backup -n 25` (see psnppp-alert.sh).
 log()  { echo "<6>[psnppp-backup] $*"; }
 die()  { echo "<3>[psnppp-backup] FAIL: $*" >&2; exit 1; }
+
+# =============================================================================
+# Backup
+# =============================================================================
 
 command -v sqlite3 >/dev/null || die "sqlite3 is not installed; cannot take a consistent copy."
 [ -s "$DB" ] || die "no database at $DB — nothing to back up, which is itself worth knowing."
@@ -73,6 +86,10 @@ bytes="$(wc -c < "$out" | tr -d ' ')"
 # Verified — it is a real backup now, so stop the trap deleting it.
 trap - EXIT
 log "OK: $out ($bytes bytes, $revisions revisions, integrity ok)"
+
+# =============================================================================
+# Pruning
+# =============================================================================
 
 # Prune by age, and only ever files this script's own naming produced.
 deleted="$(find "$DEST" -maxdepth 1 -name 'state-*.db' -type f -mtime +"$KEEP_DAYS" -print -delete | wc -l | tr -d ' ')"

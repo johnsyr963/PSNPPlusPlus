@@ -5,7 +5,9 @@
  * The small text helpers the settings panel and its callers share: a failure as a sentence, a stamp, a count
  * and the stats row's "how long ago".
  *
- * Author: Trippixn · trippixn.com · discord.gg/syria
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
  */
 
 /**
@@ -30,11 +32,13 @@ export function describeFailure(error, fallback) {
   }
 }
 
+/** A timestamp as a local date and time, or "unknown time" when it cannot be read. */
 export const stamp = at => {
   const date = new Date(at);
   return Number.isNaN(date.getTime()) ? 'unknown time' : date.toLocaleString();
 };
 
+/** A count with its noun, pluralised. */
 export const countOf = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 /**

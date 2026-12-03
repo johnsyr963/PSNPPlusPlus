@@ -1,3 +1,15 @@
+/**
+ * PSNP++ - Icon And Backup Styles
+ * ===============================
+ *
+ * The stylesheet's gold icon, backup list and narrow-viewport rules, which sit
+ * after the panel rules in the cascade.
+ *
+ * Author:  Trippixn
+ * Website: trippixn.com/psnppp
+ * Server:  discord.gg/syria
+ */
+
 import { TOKENS, INDICATOR_ID, PANEL_ID, EDGE_INSET_PX, TYPE } from './theme-tokens.mjs';
 
 const t = TOKENS;
