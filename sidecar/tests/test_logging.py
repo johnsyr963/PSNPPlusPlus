@@ -172,3 +172,36 @@ def test_a_rate_limit_is_reported_when_the_circuit_closes_and_loses_nothing() ->
     assert "First Thing" in second, "the batch the 429 refused is re-sent, not lost"
     assert "Second Thing" in second
     assert second.index("Log Circuit Reset") < second.index("First Thing"), "the reset leads"
+
+
+# --- what the digest counts from the app ------------------------------------------
+
+def test_a_fault_tree_from_a_device_is_counted_and_marks_the_device_seen(client, recorder) -> None:
+    before = application.COUNTERS.peek()
+    client.post(f"{BASE}/log", json={"title": "Sync Failed", "emoji": "❌",
+                                     "items": [["Device", "Chrome on macOS"], ["Reason", "x"]]}, headers=AUTH)
+    client.post(f"{BASE}/log", json={"title": "Game Added", "emoji": "➕",
+                                     "items": [["Device", "Chrome on macOS"]]}, headers=AUTH)
+    after = application.COUNTERS.peek()
+    assert after["faults"] - before["faults"] == 1, "only the fault glyph counts as a fault"
+    assert after["devices"] - before["devices"] == 1, "one device, however many trees"
+
+
+def test_a_server_error_is_counted(client, recorder, monkeypatch) -> None:
+    before = application.COUNTERS.peek()["errors"]
+
+    def boom(*args, **kwargs):
+        raise RuntimeError("db gone")
+
+    monkeypatch.setattr(application, "_read_document", boom)
+    assert client.get(f"{BASE}/state", headers=AUTH).status_code == 500
+    assert application.COUNTERS.peek()["errors"] - before == 1
+
+
+def test_a_counting_failure_never_fails_the_log_request(client, recorder, monkeypatch) -> None:
+    def boom(*args, **kwargs):
+        raise RuntimeError("state disk full")
+
+    monkeypatch.setattr(application.COUNTERS, "see_device", boom)
+    response = client.post(f"{BASE}/log", json={"title": "X", "items": [["Device", "d"]]}, headers=AUTH)
+    assert response.status_code == 200

@@ -62,17 +62,95 @@ def test_counters_count_and_take_resets_them() -> None:
 def test_the_digest_rows_are_in_reading_order() -> None:
     title, items, emoji = digest.render_digest(
         "2026-09-05",
-        {"pushes": 12, "pulls": 40, "conflicts": 1, "logs": 9, "rejected": 2},
+        {"pushes": 12, "pulls": 40, "conflicts": 1, "faults": 2, "errors": 0, "rejected": 2,
+         "devices": 2, "new_devices": 1, "returning_devices": 1},
         {"revision": 1503, "history": 100, "db_bytes": 143_360},
         3 * 86_400 + 4 * 3600,
     )
     assert title == "Daily Digest" and emoji == "📊"
     assert [key for key, _ in items] == [
-        "Day", "Revision", "Pushes", "Pulls", "Conflicts", "Log Lines",
-        "Keys Rejected", "Revisions Held", "Database", "Uptime",
+        "Day", "Devices", "New Devices", "Returning Devices", "Pushes", "Pulls", "Conflicts",
+        "Faults", "Errors", "Keys Rejected", "Revision", "Revisions Held", "Database", "Uptime",
     ]
     assert dict(items)["Database"] == "140.0 KB"
     assert dict(items)["Uptime"] == "3d 4h"
+    assert dict(items)["Pushes"] == "12", "no yesterday, so no change shown"
+
+
+def test_the_main_counts_show_the_change_against_yesterday() -> None:
+    _, items, _ = digest.render_digest(
+        "2026-09-05",
+        {"pushes": 12, "pulls": 40, "conflicts": 0, "faults": 1, "errors": 0, "rejected": 2,
+         "devices": 2, "new_devices": 0, "returning_devices": 2},
+        {"revision": 1, "history": 1, "db_bytes": 0},
+        0,
+        before={"pushes": 9, "pulls": 40, "conflicts": 2, "faults": 0, "errors": 0, "devices": 1},
+    )
+    rows = dict(items)
+    assert rows["Pushes"] == "12 (+3)"
+    assert rows["Pulls"] == "40 (+0)"
+    assert rows["Conflicts"] == "0 (-2)"
+    assert rows["Devices"] == "2 (+1)"
+    assert rows["Faults"] == "1 (+1)"
+
+
+def test_devices_are_new_once_then_returning_and_counted_once_a_day() -> None:
+    counters = digest.Counters(today=lambda: "2026-12-03")
+    assert counters.see_device("Chrome on macOS") == "new"
+    assert counters.see_device("Chrome on macOS") == "new", "still new the day it first appears"
+    counters.see_device("Safari on iPhone")
+    totals = counters.peek()
+    assert totals["devices"] == 2 and totals["new_devices"] == 2 and totals["returning_devices"] == 0
+
+
+def test_a_device_seen_on_an_earlier_day_is_returning(tmp_path) -> None:
+    path = str(tmp_path / "digest.json")
+    day = {"v": "2026-12-03"}
+    counters = digest.Counters(path=path, today=lambda: day["v"])
+    counters.see_device("Chrome on macOS")
+    day["v"] = "2026-12-04"
+    counters.take()  # midnight
+    counters = digest.Counters(path=path, today=lambda: day["v"])
+    assert counters.see_device("Chrome on macOS") == "returning, seen 2 days"
+    assert counters.peek()["returning_devices"] == 1 and counters.peek()["new_devices"] == 0
+
+
+def test_take_keeps_the_totals_as_yesterday_and_restarts_the_day(tmp_path) -> None:
+    path = str(tmp_path / "digest.json")
+    counters = digest.Counters(path=path, today=lambda: "2026-12-03")
+    counters.bump("pushes")
+    counters.see_device("Chrome on macOS")
+    assert counters.yesterday() == {}
+    counters.take()
+    assert counters.yesterday()["pushes"] == 1 and counters.yesterday()["devices"] == 1
+    assert counters.peek()["devices"] == 0
+    reloaded = digest.Counters(path=path, today=lambda: "2026-12-03")
+    assert reloaded.yesterday()["pushes"] == 1, "yesterday survives a restart"
+
+
+def test_the_state_file_holds_a_hash_never_the_label(tmp_path) -> None:
+    path = tmp_path / "digest.json"
+    digest.Counters(path=str(path), today=lambda: "2026-12-03").see_device("Chrome on macOS")
+    text = path.read_text()
+    assert "Chrome" not in text and "macOS" not in text
+
+
+def test_a_blank_device_is_not_a_device() -> None:
+    counters = digest.Counters(today=lambda: "2026-12-03")
+    assert counters.see_device("") == "" and counters.see_device("  ") == ""
+    assert counters.peek()["devices"] == 0
+
+
+def test_the_digest_post_compares_with_the_stored_yesterday() -> None:
+    trees: list = []
+    counters = digest.Counters(today=lambda: "2026-09-06")
+    counters.bump("pushes")
+    counters.take()
+    counters.bump("pushes")
+    counters.bump("pushes")
+    daily = digest.DailyDigest(log=lambda *a: trees.append(a), snapshot=dict, counters=counters, started_at=0.0)
+    daily.fire(datetime(2026, 9, 7, 0, 0, tzinfo=digest.DIGEST_ZONE))
+    assert dict(trees[0][1])["Pushes"] == "2 (+1)"
 
 
 def test_fire_logs_one_digest_for_the_day_that_ended_and_resets_the_counts() -> None:
@@ -90,7 +168,7 @@ def test_fire_logs_one_digest_for_the_day_that_ended_and_resets_the_counts() -> 
     title, items, _ = trees[0]
     assert title == "Daily Digest"
     assert dict(items)["Day"] == "2026-09-05", "the day that just ended, not the one starting"
-    assert dict(items)["Pushes"] == 1
+    assert dict(items)["Pushes"] == "1"
     assert counters.peek()["pushes"] == 0
 
 
@@ -171,7 +249,7 @@ def test_a_day_missed_while_down_is_posted_on_start(tmp_path) -> None:
     )
     daily.catch_up()
     assert len(trees) == 1
-    assert dict(trees[0][1])["Day"] == "2026-12-01" and dict(trees[0][1])["Pushes"] == 1
+    assert dict(trees[0][1])["Day"] == "2026-12-01" and dict(trees[0][1])["Pushes"] == "1"
     assert counters.day == "2026-12-03" and counters.peek()["pushes"] == 0
     daily.catch_up()
     assert len(trees) == 1, "posted once"

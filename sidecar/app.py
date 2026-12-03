@@ -449,6 +449,7 @@ async def observe_requests(request: Request, call_next):
     try:
         response = await call_next(request)
     except Exception as error:
+        COUNTERS.bump("errors")
         _log_safely("Request Crashed", [
             ("Path", request.url.path),
             ("Method", request.method),
@@ -459,6 +460,7 @@ async def observe_requests(request: Request, call_next):
     if response.status_code == 401:
         _log_rejection(request)
     elif response.status_code >= 500:
+        COUNTERS.bump("errors")
         _log_safely("Request Failed", [
             ("Path", request.url.path),
             ("Method", request.method),
@@ -552,6 +554,20 @@ class LogTree(BaseModel):
     emoji: str = "📦"
 
 
+def _count_log_event(emoji: str, items: list[tuple[str, Any]]) -> None:
+    """Feed the digest from one browser tree: its fault glyph, and the device that sent it.
+
+    The device row is the label the userscript leads every tree with; only its
+    hash is kept (digest.py). Swallows everything, a count must not fail a log post.
+    """
+    try:
+        if treelog.is_fault(emoji):
+            COUNTERS.bump("faults")
+        COUNTERS.see_device(dict(items).get("Device", ""))
+    except Exception as error:
+        print(f"[app] digest count failed: {error!r}", flush=True)
+
+
 @app.post("/api/psnppp/log")
 def post_log(
     body: LogTree,
@@ -570,6 +586,7 @@ def post_log(
     _require_key(x_sync_key)
     COUNTERS.bump("logs")
     items = [(str(pair[0]), pair[1]) for pair in body.items if len(pair) >= 2]
+    _count_log_event(body.emoji[:8], items)
     TREE_LOG.log(body.title[:200], items, body.emoji[:8] or "📦")
     return {"logged": TREE_LOG.enabled}
 
