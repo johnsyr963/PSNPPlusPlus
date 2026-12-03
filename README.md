@@ -52,7 +52,7 @@ its own revision of every push behind that, which is what makes a second device 
 > It writes to your saved lists. Read [How it touches PSNP+](#how-it-touches-psnp) and keep
 > your own backups. MIT licensed, which means as-is and with no warranty.
 
-## Install
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-download-dark.png"><img src="assets/icon-download-light.png" width="22" align="top" alt=""></picture> &nbsp;Install
 
 > [!NOTE]
 > This installs from the author's server and syncs against it, which needs a key you will
@@ -72,7 +72,7 @@ own it has nothing to sync. Get it from <https://psnp-plus.huskycode.dev>.
 Then load any psnprofiles.com page, **right-click the status chip** in the corner, and paste
 your sync key. Repeat on each device.
 
-## Running your own
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-server-dark.png"><img src="assets/icon-server-light.png" width="22" align="top" alt=""></picture> &nbsp;Running your own
 
 The sync service is a single FastAPI app over SQLite. It holds one document per key and does
 not care what is in it.
@@ -98,7 +98,7 @@ not care what is in it.
 An installed copy can also be pointed anywhere at runtime — right-click the status chip and
 set the endpoint — so you do not have to rebuild just to test against a different host.
 
-## How it touches PSNP+
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-link-dark.png"><img src="assets/icon-link-light.png" width="22" align="top" alt=""></picture> &nbsp;How it touches PSNP+
 
 Only through `localStorage` and the page's own `window`, the two things any userscript on the
 page can reach. There is no copy of PSNP+ in this repository and nothing is patched, so
@@ -118,7 +118,7 @@ sure you want to remove X?" for you. It has been **removed.** PSNP+ runs inside 
 own `userscript.html` realm rather than the page's, so a `confirm` this script replaces is
 never the one PSNP+ calls. Verified live. The dialog stays.
 
-## Layout
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-folder-dark.png"><img src="assets/icon-folder-light.png" width="22" align="top" alt=""></picture> &nbsp;Layout
 
 | Path | Contents |
 |---|---|
@@ -145,7 +145,7 @@ python3 -m http.server 8777 --bind 127.0.0.1 &  # preview only
 node scripts/preview.mjs assets/preview.png
 ```
 
-## Working on it
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-wrench-dark.png"><img src="assets/icon-wrench-light.png" width="22" align="top" alt=""></picture> &nbsp;Working on it
 
 ```bash
 npm install
@@ -173,7 +173,7 @@ is the only version that works for any other flag.
 > increases, and the build reads it from `package.json`. Ship without a bump and every
 > install silently keeps running the old code.
 
-## Credit
+## <picture><source media="(prefers-color-scheme: dark)" srcset="assets/icon-heart-dark.png"><img src="assets/icon-heart-light.png" width="22" align="top" alt=""></picture> &nbsp;Credit
 
 **PSNP+ is by [HusKyCode](https://psnp-plus.huskycode.dev).** This repository contains no part
 of it and modifies none of it; all of that functionality, and the work behind it, is theirs.
