@@ -34,6 +34,12 @@ Everything lives behind one chip in the corner of any psnprofiles.com page. It t
 sync state at a glance, left-click syncs, and right-click opens the panel: your sync key and
 endpoint, and the last three daily backups with a one-click restore.
 
+<div align="center">
+<img src="assets/sync.gif" alt="Two devices side by side: a game added on the desktop syncs, the laptop's chip says Reload page, and after the click the game is there too" width="820">
+<br>
+<sub>The real script on two stand-in pages, syncing through a local copy of the service. Made-up lists.</sub>
+</div>
+
 A backup is one snapshot of **all** your lists, taken once per day before the first merge that
 writes — and always before any merge that would remove something, because that is the case a
 cap must never ration. Restoring rewrites this browser and reloads the page. The server keeps
@@ -127,7 +133,7 @@ never the one PSNP+ calls. Verified live. The dialog stays.
 | [`userscript/tests/`](userscript/tests) | The userscript suite — `npm test` |
 | [`sidecar/`](sidecar) | The sync service (FastAPI + SQLite), its tests, and the [deploy guide](sidecar/deploy/DEPLOY.md) |
 | [`dist/psnppp.user.js`](dist/psnppp.user.js) | The built script — this is what you install |
-| [`assets/`](assets) | The icon and the preview shot above |
+| [`assets/`](assets) | The icon, the preview shot and the sync recording above |
 | [`scripts/`](scripts) | Release, icon and preview tooling |
 
 ### Regenerating the icon and preview
