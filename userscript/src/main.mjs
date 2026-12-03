@@ -24,7 +24,8 @@ const STARTUP_LOG_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const RESTORE_LOG_WAIT_MS = 1500;
 import { createSyncClient, gmRequest } from './sync-client.mjs';
 import { loadConfig, applyConfig, isAllowedEndpoint, DEFAULT_ENDPOINT } from './config.mjs';
-import { saveBackup, saveDailyBackup, listBackups, restoreBackup } from './backup.mjs';
+import { saveBackup, saveDailyBackup, listBackups, restoreBackup, easternDay } from './backup.mjs';
+import { restoreServerCopy, SERVER_COPY_ID } from './server-copy.mjs';
 import { watchLists, writeSyncable, readSyncable } from './lists-bridge.mjs';
 import { createIndicator } from './indicator.mjs';
 import { createSettingsPanel, describeFailure } from './panel.mjs';
@@ -174,6 +175,39 @@ const PENDING_PANEL = { close() {} };
  * last resort for a panel that could not be built at all, because a failure
  * with nowhere to be displayed still has to be displayed.
  */
+/**
+ * The Backups tab's server row: write the server's lists over this device's.
+ *
+ * The answer to "Sync Halted (Lists Gone)". server-copy.mjs keeps whatever is
+ * here first; this adds the log line and the reload, the same as a backup restore.
+ */
+async function restoreFromServer(config) {
+  try {
+    const client = createSyncClient({ ...config, request: gmRequest });
+    const { revision, lists } = await restoreServerCopy({
+      storage: window.localStorage,
+      client,
+      saveBackup,
+      setValue: (key, value) => GM.setValue(key, value)
+    });
+    await sendTreeWithin({
+      endpoint: config.endpoint, key: config.key, device: currentDevice(),
+      title: 'Server Copy Restored',
+      items: [['Revision', revision], ['Lists', lists.length], ['Games', countGames(lists)]],
+      emoji: '♻️'
+    }, RESTORE_LOG_WAIT_MS);
+    window.location.reload();
+    return { ok: true, message: 'Server copy restored. Reloading.' };
+  } catch (error) {
+    console.error('[psnppp] could not restore the server copy:', error);
+    const message = describeFailure(error, 'Could not restore the server copy');
+    createTreeLog({ endpoint: config.endpoint, key: config.key, device: currentDevice() })(
+      'Server Copy Restore Failed', [['Error', message]], '❌'
+    );
+    return { ok: false, message };
+  }
+}
+
 export async function openSettings({ chip = null } = {}) {
   let panel = null;
   let mounted = false;
@@ -223,6 +257,8 @@ export async function openSettings({ chip = null } = {}) {
         side: chip?.getSide?.() ?? 'right',
         config,
         backups,
+        // Only with a key: without one there is no server to read from.
+        serverCopy: Boolean(config.key),
         onSave: async ({ endpoint, key }) => {
           try {
             return await applyConfig({ endpoint, key });
@@ -232,6 +268,7 @@ export async function openSettings({ chip = null } = {}) {
           }
         },
         onRestore: async id => {
+          if (id === SERVER_COPY_ID) return restoreFromServer(config);
           try {
             // Read the chosen snapshot into memory BEFORE taking the next
             // backup. backup.mjs caps storage at MAX_BACKUPS and evicts the
@@ -404,6 +441,13 @@ export function describeSyncResult(result) {
             'reload the page to see your updated lists'
         }
       : { state: 'synced', detail: `Revision ${result.revision}` };
+  }
+  if (result.status === 'corrupt' && result.reason === 'missing') {
+    return {
+      state: 'conflict',
+      detail: 'This device has no saved lists any more (cleared?) — nothing was synced. ' +
+        'Right-click, open Backups and restore the Server copy.'
+    };
   }
   if (result.status === 'corrupt') {
     return {
@@ -645,7 +689,8 @@ export function restoreLogRows(id, restored) {
  */
 export function outcomeFault(result) {
   if (result?.status === 'conflict') return 'conflict';
-  if (result?.status === 'corrupt') return 'corrupt';
+  // Per cause, so a device that goes from one halt to the other reports both.
+  if (result?.status === 'corrupt') return `corrupt:${result.reason === 'missing' ? 'missing' : 'unreadable'}`;
   return null;
 }
 
@@ -666,13 +711,42 @@ export function logOutcome(log, result) {
     ], '⚠️');
     return;
   }
+  if (result?.status === 'corrupt' && result.reason === 'missing') {
+    log('Sync Halted (Lists Gone)', [
+      ['Revision', result.revision],
+      ['Reason', 'this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)'],
+      ['Next', 'right-click the chip, Backups, restore the Server copy']
+    ], '❌');
+    return;
+  }
   if (result?.status === 'corrupt') {
     log('Sync Halted (Unreadable Lists)', [
       ['Revision', result.revision],
-      ['Reason', 'the saved lists did not parse, or their key is gone while this device had lists'],
+      ['Reason', 'the saved lists did not parse'],
       ['Next', 'right-click the chip and restore a backup']
     ], '❌');
   }
+}
+
+/** GM key holding the last halt logged on this device and its Eastern day. */
+export const HALT_LOG_KEY = 'psnppp.haltLogged';
+
+/**
+ * Should this halt be logged? Once per cause per Eastern day per device.
+ *
+ * The page latch alone let every page load post the same ❌ again (owner,
+ * 2026-12-03: three identical trees in a row). A storage failure answers yes,
+ * because a halt that is never reported is worse than one reported twice.
+ */
+export async function claimDailyLog(fault, now, { getValue, setValue }) {
+  const stamp = `${fault}@${easternDay(now)}`;
+  try {
+    if ((await getValue(HALT_LOG_KEY, null)) === stamp) return false;
+    await setValue(HALT_LOG_KEY, stamp);
+  } catch (error) {
+    console.error('[psnppp] could not read the halt log latch:', error);
+  }
+  return true;
 }
 
 /**
@@ -922,7 +996,10 @@ export async function start() {
       } else if (lastFaultLogged !== fault) {
         lastFaultLogged = fault;
         try {
-          logOutcome(treeLog, result);
+          // A halt repeats on every page load until the user acts, so it is
+          // posted once a day; a conflict clears itself and keeps the page latch.
+          const daily = fault.startsWith('corrupt') ? await claimDailyLog(fault, Date.now(), GM) : true;
+          if (daily) logOutcome(treeLog, result);
         } catch (error) {
           console.error('[psnppp] could not post the outcome log:', error);
         }

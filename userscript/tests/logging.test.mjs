@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { countGames, restoreLogRows, outcomeFault, logOutcome, withBackupLog } from '../src/main.mjs';
+import { countGames, restoreLogRows, outcomeFault, logOutcome, withBackupLog, claimDailyLog,
+  HALT_LOG_KEY } from '../src/main.mjs';
 import { DEFAULT_MAX_ATTEMPTS } from '../src/sync-cycle.mjs';
 
 /**
@@ -51,11 +52,67 @@ test('a conflict is reported once per run of them, with the attempts it outlaste
 test('unreadable lists are a halt, named as one, with what to do next', () => {
   const { trees, log } = capture();
   const result = { status: 'corrupt', revision: 12, changed: false };
-  assert.equal(outcomeFault(result), 'corrupt');
+  assert.equal(outcomeFault(result), 'corrupt:unreadable', 'a result with no reason is the older, wider halt');
   logOutcome(log, result);
   assert.equal(trees[0].title, 'Sync Halted (Unreadable Lists)');
   assert.equal(trees[0].emoji, '❌');
   assert.ok(trees[0].items.some(([key, value]) => key === 'Next' && /restore a backup/.test(value)));
+});
+
+test('lists that are gone are named as gone, with the server copy as the way back', () => {
+  const { trees, log } = capture();
+  const result = { status: 'corrupt', reason: 'missing', revision: 305, changed: false };
+  assert.equal(outcomeFault(result), 'corrupt:missing');
+  logOutcome(log, result);
+  assert.equal(trees[0].title, 'Sync Halted (Lists Gone)');
+  assert.equal(trees[0].emoji, '❌');
+  const rows = Object.fromEntries(trees[0].items);
+  assert.equal(rows.Revision, 305);
+  assert.match(rows.Reason, /no saved lists/);
+  assert.match(rows.Next, /Server copy/);
+});
+
+test('unreadable lists say so, and the two causes never share a latch', () => {
+  const { trees, log } = capture();
+  const result = { status: 'corrupt', reason: 'unreadable', revision: 12, changed: false };
+  assert.equal(outcomeFault(result), 'corrupt:unreadable');
+  logOutcome(log, result);
+  assert.equal(trees[0].title, 'Sync Halted (Unreadable Lists)');
+  assert.match(Object.fromEntries(trees[0].items).Reason, /did not parse/);
+});
+
+const fakeValues = () => {
+  const store = new Map();
+  return {
+    store,
+    getValue: async (key, fallback) => (store.has(key) ? store.get(key) : fallback),
+    setValue: async (key, value) => { store.set(key, value); }
+  };
+};
+
+test('a halt is logged once a day on a device, however many pages load', async () => {
+  const gm = fakeValues();
+  const nine = Date.parse('2026-12-02T14:00:00Z');
+  assert.equal(await claimDailyLog('corrupt:missing', nine, gm), true);
+  assert.equal(await claimDailyLog('corrupt:missing', nine + 60_000, gm), false, 'a reload the same day');
+  assert.equal(await claimDailyLog('corrupt:missing', nine + 6 * 3600_000, gm), false, 'later that evening');
+  assert.match(gm.store.get(HALT_LOG_KEY), /^corrupt:missing@2026-12-02$/);
+});
+
+test('the next day, or a different cause, logs again', async () => {
+  const gm = fakeValues();
+  const day1 = Date.parse('2026-12-02T14:00:00Z');
+  assert.equal(await claimDailyLog('corrupt:missing', day1, gm), true);
+  assert.equal(await claimDailyLog('corrupt:unreadable', day1, gm), true, 'a new cause is news');
+  assert.equal(await claimDailyLog('corrupt:unreadable', day1 + 24 * 3600_000, gm), true, 'a new day');
+});
+
+test('storage that cannot be read still lets the halt through rather than hiding it', async () => {
+  const gm = {
+    getValue: async () => { throw new Error('GM broke'); },
+    setValue: async () => { throw new Error('GM broke'); }
+  };
+  assert.equal(await claimDailyLog('corrupt:missing', Date.now(), gm), true);
 });
 
 test('a synced cycle produces no outcome tree at all', () => {

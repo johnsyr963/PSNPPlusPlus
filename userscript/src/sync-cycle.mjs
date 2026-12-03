@@ -328,7 +328,9 @@ export async function runSyncCycle({
     // offer. Every base that should trip this guard has at least one live list
     // in it, so asking for one costs the Clear-button protection nothing.
     if (snapshot.raw == null && Object.values(base.lists).some(n => n.deletedAt == null)) {
-      return { status: 'corrupt', revision: remote.revision, changed: false, delta: zeroDelta() };
+      // `reason` tells the user the way back (2026-12-03): gone lists come back
+      // from the server copy, unreadable ones from a local backup.
+      return { status: 'corrupt', reason: 'missing', revision: remote.revision, changed: false, delta: zeroDelta() };
     }
 
     // Local state is unreadable. Every inference below — above all "in base,
@@ -337,7 +339,9 @@ export async function runSyncCycle({
     // they are, and let the caller tell the user their list data looks broken
     // and that a backup can be restored. Restoring is the user's call, not ours.
     if (snapshot.corrupt) {
-      return { status: 'corrupt', revision: remote.revision, changed: false, delta: zeroDelta() };
+      return {
+        status: 'corrupt', reason: 'unreadable', revision: remote.revision, changed: false, delta: zeroDelta()
+      };
     }
 
     // Lists that turned into a PSNP+ 📡 remote list on this device (the

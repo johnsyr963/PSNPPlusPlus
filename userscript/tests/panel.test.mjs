@@ -330,3 +330,38 @@ test('opening a backup\'s confirm row places the grown panel again', () => {
     uninstallFakeDocument();
   }
 });
+
+test('with a key set, Backups leads with the server copy, which restores through the same confirm', async () => {
+  installFakeDocument();
+  installFakeWindow({ width: 1280, height: 800 });
+  try {
+    const asked = [];
+    const panel = createSettingsPanel({
+      serverCopy: true,
+      onRestore: async id => { asked.push(id); return { ok: true, message: 'ok' }; }
+    });
+    const rows = findAll(panel.element, 'backup-row');
+    assert.equal(rows.length, 1, 'the server row, even with no local backups');
+    assert.match(rows[0].textContent, /Server copy/);
+    assert.ok(find(panel.element, 'backups-empty'), 'the no-backups note still shows');
+    find(rows[0], 'restore').dispatch('click');
+    find(rows[0], 'restore-confirm').dispatch('click');
+    await new Promise(resolve => { setImmediate(resolve); });
+    assert.deepEqual(asked, ['server']);
+  } finally {
+    uninstallFakeWindow();
+    uninstallFakeDocument();
+  }
+});
+
+test('with no key, there is no server row to offer', () => {
+  installFakeDocument();
+  installFakeWindow({ width: 1280, height: 800 });
+  try {
+    const panel = createSettingsPanel({});
+    assert.equal(findAll(panel.element, 'backup-row').length, 0);
+  } finally {
+    uninstallFakeWindow();
+    uninstallFakeDocument();
+  }
+});

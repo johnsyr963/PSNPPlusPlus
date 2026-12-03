@@ -75,6 +75,9 @@ export function createSettingsPanel({
   side = 'right',
   config = { endpoint: '', key: '' },
   backups = [],
+  // Lead the Backups tab with a row that restores the server's lists, the way
+  // back when this device's own are gone (2026-12-03). Only when a key is set.
+  serverCopy = false,
   // Refusing defaults, not permissive ones. An unwired panel must not report a
   // saved credential or a completed restore.
   onSave = async () => ({ ok: false, message: 'Settings are not wired up.' }),
@@ -203,6 +206,9 @@ export function createSettingsPanel({
   panes.set('sync', syncPane);
 
   const backupsPane = tag(make('div', 'psnppp-pane'), 'pane-backups');
+  if (serverCopy) {
+    backupsPane.appendChild(backupRow({ id: 'server', server: true }));
+  }
   if (backups.length === 0) {
     backupsPane.appendChild(tag(
       make('div', 'psnppp-empty', 'No backups yet. One is taken each day, and before any merge that would remove something.'),
@@ -221,9 +227,11 @@ export function createSettingsPanel({
   function backupRow(entry) {
     const row = tag(make('div', 'psnppp-row'), 'backup-row');
 
-    const main = make('div', 'psnppp-rowmain', stamp(entry?.at));
+    const main = make('div', 'psnppp-rowmain', entry?.server ? 'Server copy' : stamp(entry?.at));
     main.appendChild(tag(
-      make('span', 'psnppp-rowmeta', countOf(Number(entry?.listCount) || 0, 'list')),
+      make('span', 'psnppp-rowmeta', entry?.server
+        ? 'the lists on your sync server'
+        : countOf(Number(entry?.listCount) || 0, 'list')),
       'backup-count'
     ));
     row.appendChild(main);
@@ -236,7 +244,8 @@ export function createSettingsPanel({
     // the thing being confirmed stays on screen next to the answer. It replaces
     // the row's own action, which is why a stray Enter cannot reach it.
     const confirm = tag(make('div', 'psnppp-confirm'), 'backup-confirm');
-    confirm.appendChild(make('div', null, 'Replace your lists with this backup?'));
+    confirm.appendChild(make('div', null,
+      entry?.server ? 'Replace your lists with the server copy?' : 'Replace your lists with this backup?'));
     const confirmActions = make('div', 'psnppp-actions');
 
     const keepButton = tag(make('button', 'psnppp-btn', 'Keep mine'), 'restore-cancel');

@@ -678,6 +678,19 @@ test('a sync that changed storage puts the chip in a reload-telling state', () =
   assert.match(state + ' ' + detail, /reload/i);
 });
 
+test('lists gone from this device point at the server copy', () => {
+  const { state, detail } = describeSyncResult({ status: 'corrupt', reason: 'missing', revision: 305 });
+  assert.equal(state, 'conflict');
+  assert.match(detail, /no saved lists/);
+  assert.match(detail, /Server copy/);
+});
+
+test('unreadable lists point at a backup', () => {
+  const { detail } = describeSyncResult({ status: 'corrupt', reason: 'unreadable', revision: 12 });
+  assert.match(detail, /unreadable/);
+  assert.match(detail, /restore a backup/i);
+});
+
 test('a sync that changed nothing keeps the plain synced text, no reload mention', () => {
   const { state, detail } = describeSyncResult({ status: 'synced', revision: 7, changed: false });
   assert.equal(state, 'synced');

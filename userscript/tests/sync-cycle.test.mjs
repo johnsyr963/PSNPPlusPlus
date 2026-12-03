@@ -702,6 +702,7 @@ test('unreadable psnpp-lists is corruption, not "everything was deleted here"', 
 
   const result = await runSyncCycle(h.args);
   assert.equal(result.status, 'corrupt');
+  assert.equal(result.reason, 'unreadable', 'the halt says which of its two causes it is');
   assert.equal(result.changed, false);
   assert.equal(server.revision, 1, 'nothing may be pushed from an unreadable local state');
   assert.equal(server.doc.lists.A.deletedAt, null);
@@ -948,6 +949,7 @@ test('PSNP+ Clear (an absent key) against a populated base is corruption, not a 
 
   const result = await runSyncCycle(h.args);
   assert.equal(result.status, 'corrupt');
+  assert.equal(result.reason, 'missing', 'gone, not unreadable: the server copy is the way back');
   assert.equal(result.changed, false);
   assertNothingDestroyed(server, h, storage, null);
 });
