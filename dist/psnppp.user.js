@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PSNP++
 // @namespace    psnppp.trippixn
-// @version      2.3.37
+// @version      2.3.38
 // @description  Two-way cross-device sync for your PSNP+ game lists
 // @icon         https://raw.githubusercontent.com/trippixn963/PSNPPlusPlus/main/assets/icon-128.png
 // @author       Trippixn
@@ -457,6 +457,32 @@
       target.removeEventListener?.("storage", onStorageEvent);
       clearInterval(timer);
     };
+  }
+
+  // userscript/src/server-copy.mjs
+  var SERVER_COPY_ID = "server";
+  var UNREADABLE_KEY = "psnppp.unreadableLists";
+  function parsesToArray(raw) {
+    try {
+      return Array.isArray(JSON.parse(raw));
+    } catch {
+      return false;
+    }
+  }
+  async function restoreServerCopy({ storage, client, saveBackup: saveBackup2, setValue, now = Date.now() }) {
+    const { revision, doc } = await client.getState();
+    const lists = fromDoc(doc);
+    if (lists.length === 0) throw new Error("The server has no lists to restore");
+    const raw = storage.getItem(LISTS_KEY);
+    if (raw != null) {
+      if (parsesToArray(raw)) {
+        await saveBackup2(readSyncable(storage).syncable, now);
+      } else {
+        await setValue(UNREADABLE_KEY, raw);
+      }
+    }
+    writeSyncable(storage, lists);
+    return { revision, lists };
   }
 
   // userscript/src/theme.mjs
@@ -1437,6 +1463,9 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     side = "right",
     config = { endpoint: "", key: "" },
     backups = [],
+    // Lead the Backups tab with a row that restores the server's lists, the way
+    // back when this device's own are gone (2026-12-03). Only when a key is set.
+    serverCopy = false,
     // Refusing defaults, not permissive ones. An unwired panel must not report a
     // saved credential or a completed restore.
     onSave = async () => ({ ok: false, message: "Settings are not wired up." }),
@@ -1542,6 +1571,9 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     element.appendChild(syncPane);
     panes.set("sync", syncPane);
     const backupsPane = tag(make("div", "psnppp-pane"), "pane-backups");
+    if (serverCopy) {
+      backupsPane.appendChild(backupRow({ id: "server", server: true }));
+    }
     if (backups.length === 0) {
       backupsPane.appendChild(tag(
         make("div", "psnppp-empty", "No backups yet. One is taken each day, and before any merge that would remove something."),
@@ -1556,9 +1588,9 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     panes.set("backups", backupsPane);
     function backupRow(entry) {
       const row = tag(make("div", "psnppp-row"), "backup-row");
-      const main = make("div", "psnppp-rowmain", stamp(entry?.at));
+      const main = make("div", "psnppp-rowmain", entry?.server ? "Server copy" : stamp(entry?.at));
       main.appendChild(tag(
-        make("span", "psnppp-rowmeta", countOf(Number(entry?.listCount) || 0, "list")),
+        make("span", "psnppp-rowmeta", entry?.server ? "the lists on your sync server" : countOf(Number(entry?.listCount) || 0, "list")),
         "backup-count"
       ));
       row.appendChild(main);
@@ -1566,7 +1598,11 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       restoreButton.setAttribute("type", "button");
       row.appendChild(restoreButton);
       const confirm = tag(make("div", "psnppp-confirm"), "backup-confirm");
-      confirm.appendChild(make("div", null, "Replace your lists with this backup?"));
+      confirm.appendChild(make(
+        "div",
+        null,
+        entry?.server ? "Replace your lists with the server copy?" : "Replace your lists with this backup?"
+      ));
       const confirmActions = make("div", "psnppp-actions");
       const keepButton = tag(make("button", "psnppp-btn", "Keep mine"), "restore-cancel");
       keepButton.setAttribute("type", "button");
@@ -1590,6 +1626,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       restoreButton.addEventListener("click", () => {
         show(restoreButton, false);
         show(confirm, true);
+        position();
       });
       return row;
     }
@@ -1637,6 +1674,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
         button.setAttribute("aria-selected", key === name ? "true" : "false");
         button.setAttribute("tabindex", key === name ? "0" : "-1");
       }
+      position();
     }
     async function submit() {
       clearMessage();
@@ -1718,7 +1756,7 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
       element.style.top = `${Math.round(clampAxis(rect.top, height, view.height, EDGE_INSET_PX))}px`;
       element.style.bottom = "auto";
     }
-    return { element, close, showMessage };
+    return { element, close, showMessage, reposition: position };
   }
 
   // userscript/src/merger.mjs
@@ -2080,10 +2118,16 @@ ${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ \u2014 ${hint}`;
     for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
       const snapshot = readSnapshot(storage);
       if (snapshot.raw == null && Object.values(base.lists).some((n) => n.deletedAt == null)) {
-        return { status: "corrupt", revision: remote.revision, changed: false, delta: zeroDelta() };
+        return { status: "corrupt", reason: "missing", revision: remote.revision, changed: false, delta: zeroDelta() };
       }
       if (snapshot.corrupt) {
-        return { status: "corrupt", revision: remote.revision, changed: false, delta: zeroDelta() };
+        return {
+          status: "corrupt",
+          reason: "unreadable",
+          revision: remote.revision,
+          changed: false,
+          delta: zeroDelta()
+        };
       }
       const frozenIds = new Set(snapshot.remote.map((l) => l.id));
       const workingBase = dropLists(base, frozenIds);
@@ -2481,6 +2525,36 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
   var activePanel = null;
   var PENDING_PANEL = { close() {
   } };
+  async function restoreFromServer(config) {
+    try {
+      const client = createSyncClient({ ...config, request: gmRequest });
+      const { revision, lists } = await restoreServerCopy({
+        storage: window.localStorage,
+        client,
+        saveBackup,
+        setValue: (key, value) => GM.setValue(key, value)
+      });
+      await sendTreeWithin({
+        endpoint: config.endpoint,
+        key: config.key,
+        device: currentDevice(),
+        title: "Server Copy Restored",
+        items: [["Revision", revision], ["Lists", lists.length], ["Games", countGames(lists)]],
+        emoji: "\u267B\uFE0F"
+      }, RESTORE_LOG_WAIT_MS);
+      window.location.reload();
+      return { ok: true, message: "Server copy restored. Reloading." };
+    } catch (error) {
+      console.error("[psnppp] could not restore the server copy:", error);
+      const message = describeFailure(error, "Could not restore the server copy");
+      createTreeLog({ endpoint: config.endpoint, key: config.key, device: currentDevice() })(
+        "Server Copy Restore Failed",
+        [["Error", message]],
+        "\u274C"
+      );
+      return { ok: false, message };
+    }
+  }
   async function openSettings({ chip = null } = {}) {
     let panel = null;
     let mounted = false;
@@ -2514,6 +2588,8 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
           side: chip?.getSide?.() ?? "right",
           config,
           backups,
+          // Only with a key: without one there is no server to read from.
+          serverCopy: Boolean(config.key),
           onSave: async ({ endpoint, key }) => {
             try {
               return await applyConfig({ endpoint, key });
@@ -2523,6 +2599,7 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
             }
           },
           onRestore: async (id) => {
+            if (id === SERVER_COPY_ID) return restoreFromServer(config);
             try {
               const restored = await restoreBackup(id);
               const { syncable: currentLists } = readSyncable(window.localStorage);
@@ -2554,6 +2631,7 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
         activePanel = panel;
         chip?.setPanelOpen?.(true);
         document.body.appendChild(panel.element);
+        panel.reposition();
         mounted = true;
         if (loadError) panel.showMessage(loadError, { error: true });
       });
@@ -2606,6 +2684,12 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
         state: "reload",
         detail: `Revision ${result.revision} \u2014 ${describeDelta(result.delta)} \u2014 reload the page to see your updated lists`
       } : { state: "synced", detail: `Revision ${result.revision}` };
+    }
+    if (result.status === "corrupt" && result.reason === "missing") {
+      return {
+        state: "conflict",
+        detail: "This device has no saved lists any more (cleared?) \u2014 nothing was synced. Right-click, open Backups and restore the Server copy."
+      };
     }
     if (result.status === "corrupt") {
       return {
@@ -2716,7 +2800,7 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
   }
   function outcomeFault(result) {
     if (result?.status === "conflict") return "conflict";
-    if (result?.status === "corrupt") return "corrupt";
+    if (result?.status === "corrupt") return `corrupt:${result.reason === "missing" ? "missing" : "unreadable"}`;
     return null;
   }
   function logOutcome(log, result) {
@@ -2728,13 +2812,32 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
       ], "\u26A0\uFE0F");
       return;
     }
+    if (result?.status === "corrupt" && result.reason === "missing") {
+      log("Sync Halted (Lists Gone)", [
+        ["Revision", result.revision],
+        ["Reason", "this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)"],
+        ["Next", "right-click the chip, Backups, restore the Server copy"]
+      ], "\u274C");
+      return;
+    }
     if (result?.status === "corrupt") {
       log("Sync Halted (Unreadable Lists)", [
         ["Revision", result.revision],
-        ["Reason", "the saved lists did not parse, or their key is gone while this device had lists"],
+        ["Reason", "the saved lists did not parse"],
         ["Next", "right-click the chip and restore a backup"]
       ], "\u274C");
     }
+  }
+  var HALT_LOG_KEY = "psnppp.haltLogged";
+  async function claimDailyLog(fault, now, { getValue, setValue }) {
+    const stamp2 = `${fault}@${easternDay(now)}`;
+    try {
+      if (await getValue(HALT_LOG_KEY, null) === stamp2) return false;
+      await setValue(HALT_LOG_KEY, stamp2);
+    } catch (error) {
+      console.error("[psnppp] could not read the halt log latch:", error);
+    }
+    return true;
   }
   function withBackupLog(save, log) {
     return async (lists, now, options = {}) => {
@@ -2876,7 +2979,8 @@ Link them so they stay in sync? Choose Cancel to keep them separate.`
         } else if (lastFaultLogged !== fault) {
           lastFaultLogged = fault;
           try {
-            logOutcome(treeLog, result);
+            const daily = fault.startsWith("corrupt") ? await claimDailyLog(fault, Date.now(), GM) : true;
+            if (daily) logOutcome(treeLog, result);
           } catch (error) {
             console.error("[psnppp] could not post the outcome log:", error);
           }
