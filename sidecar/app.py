@@ -49,6 +49,7 @@ from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+import alarm
 import digest
 import treelog
 
@@ -120,6 +121,9 @@ TREE_LOG = treelog.TreeLogger()
 # The day's tallies for the digest, and when this process started.
 COUNTERS = digest.Counters()
 STARTED_AT = time.time()
+
+# Several devices failing within the hour: the sidecar or the site, not one browser.
+SYNC_ALARM = alarm.FailureAlarm()
 
 # A rejected key is reported once per client and path per this window. A
 # scanner probing the API would otherwise turn every attempt into a tree, and
@@ -373,6 +377,16 @@ DIGEST = digest.DailyDigest(
 )
 
 
+def _note_failure(device: str, kind: str) -> None:
+    """Feed the alarm; when it fires, one plain 🚨 tree, never a ping. Never raises."""
+    try:
+        rows = SYNC_ALARM.record(device, kind)
+        if rows:
+            _log_safely("Syncs Failing: More Than One Device", rows, "🚨")
+    except Exception as error:
+        print(f"[app] alarm failed: {error!r}", flush=True)
+
+
 def _log_safely(title: str, items: list[tuple[str, Any]], emoji: str) -> None:
     """Log from a request path without ever letting the logger fail it."""
     try:
@@ -449,6 +463,8 @@ async def observe_requests(request: Request, call_next):
     try:
         response = await call_next(request)
     except Exception as error:
+        COUNTERS.bump("errors")
+        _note_failure(_client_tag(request), "Request Crashed")
         _log_safely("Request Crashed", [
             ("Path", request.url.path),
             ("Method", request.method),
@@ -459,6 +475,8 @@ async def observe_requests(request: Request, call_next):
     if response.status_code == 401:
         _log_rejection(request)
     elif response.status_code >= 500:
+        COUNTERS.bump("errors")
+        _note_failure(_client_tag(request), "Request Failed")
         _log_safely("Request Failed", [
             ("Path", request.url.path),
             ("Method", request.method),
@@ -552,6 +570,22 @@ class LogTree(BaseModel):
     emoji: str = "📦"
 
 
+def _count_log_event(title: str, emoji: str, items: list[tuple[str, Any]]) -> None:
+    """Feed the digest from one browser tree: its fault glyph, and the device that sent it.
+
+    The device row is the label the userscript leads every tree with; only its
+    hash is kept (digest.py). Swallows everything, a count must not fail a log post.
+    """
+    try:
+        device = str(dict(items).get("Device", ""))
+        if treelog.is_fault(emoji):
+            COUNTERS.bump("faults")
+            _note_failure(device, title)
+        COUNTERS.see_device(device)
+    except Exception as error:
+        print(f"[app] digest count failed: {error!r}", flush=True)
+
+
 @app.post("/api/psnppp/log")
 def post_log(
     body: LogTree,
@@ -570,6 +604,7 @@ def post_log(
     _require_key(x_sync_key)
     COUNTERS.bump("logs")
     items = [(str(pair[0]), pair[1]) for pair in body.items if len(pair) >= 2]
+    _count_log_event(body.title[:200], body.emoji[:8], items)
     TREE_LOG.log(body.title[:200], items, body.emoji[:8] or "📦")
     return {"logged": TREE_LOG.enabled}
 
