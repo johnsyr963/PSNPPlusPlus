@@ -13,8 +13,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSettingsPanel } from '../src/ui/panel.mjs';
 import { EDGE_INSET_PX, PANEL_WIDTH_PX, CHIP_FALLBACK_SIZE } from '../src/ui/theme.mjs';
-import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow, find, findAll }
-  from './fake-dom.mjs';
+import {
+  installFakeDocument,
+  uninstallFakeDocument,
+  installFakeWindow,
+  uninstallFakeWindow,
+  find,
+  findAll,
+} from './fake-dom.mjs';
 
 /** A chip-shaped anchor node with a fixed, measurable rect. */
 function anchorAt({ left, top, width = 120, height = 26 }) {
@@ -76,8 +82,10 @@ test('the panel never opens off the right edge when a left dock leaves no room',
     const panel = createSettingsPanel({ anchor, side: 'left' });
     const left = Number.parseFloat(panel.element.style.left);
     const width = Math.min(PANEL_WIDTH_PX, 350 - EDGE_INSET_PX * 2);
-    assert.ok(left + width <= 350 - EDGE_INSET_PX + 0.001,
-      `panel right edge (${left + width}) must stay within the viewport`);
+    assert.ok(
+      left + width <= 350 - EDGE_INSET_PX + 0.001,
+      `panel right edge (${left + width}) must stay within the viewport`,
+    );
     assert.ok(left >= 0, 'and must not be pushed negative either');
   } finally {
     uninstallFakeWindow();
@@ -107,8 +115,7 @@ test('an unmeasurable chip falls back to the stylesheet corner regardless of sid
     for (const side of ['left', 'right', undefined]) {
       const panel = createSettingsPanel({ anchor: null, side });
       assert.equal(panel.element.style.right, `${EDGE_INSET_PX}px`);
-      assert.equal(panel.element.style.bottom,
-        `${EDGE_INSET_PX * 2 + CHIP_FALLBACK_SIZE.height}px`);
+      assert.equal(panel.element.style.bottom, `${EDGE_INSET_PX * 2 + CHIP_FALLBACK_SIZE.height}px`);
     }
   } finally {
     uninstallFakeWindow();
@@ -145,8 +152,11 @@ test('a taller anchor does not move the panel', () => {
     expanded.rect = { ...expanded.rect, height: 220, bottom: 320 };
     const open = createSettingsPanel({ anchor: expanded, side: 'left' });
 
-    assert.equal(open.element.style.top, shut.element.style.top,
-      'the same anchor at the same top places the panel identically, expanded or not');
+    assert.equal(
+      open.element.style.top,
+      shut.element.style.top,
+      'the same anchor at the same top places the panel identically, expanded or not',
+    );
   } finally {
     uninstallFakeWindow();
     uninstallFakeDocument();
@@ -161,14 +171,12 @@ test('an anchor near the bottom of the screen still gets a panel that fits', () 
     const panel = createSettingsPanel({ anchor, side: 'left' });
     const top = Number.parseInt(panel.element.style.top, 10);
     assert.ok(Number.isFinite(top), 'a real number');
-    assert.ok(top >= EDGE_INSET_PX && top <= 800 - EDGE_INSET_PX,
-      `clamped onto the screen, got ${top}`);
+    assert.ok(top >= EDGE_INSET_PX && top <= 800 - EDGE_INSET_PX, `clamped onto the screen, got ${top}`);
   } finally {
     uninstallFakeWindow();
     uninstallFakeDocument();
   }
 });
-
 
 test('the header carries the mark, the wordmark and the version', () => {
   installFakeDocument();
@@ -178,10 +186,16 @@ test('the header carries the mark, the wordmark and the version', () => {
     const mark = find(el, 'mark');
     assert.ok(mark, 'the mark identifies the widget on a page we do not own');
     assert.equal(mark.children.length, 2, 'both glyphs, or it ships as an empty plate');
-    assert.equal(mark.getAttribute('aria-hidden'), 'true',
-      'two empty <i> inside a dialog are noise to a screen reader');
-    assert.equal(find(el, 'version').textContent, 'v2.3.18',
-      'the version is the first thing anyone needs when reporting a fault');
+    assert.equal(
+      mark.getAttribute('aria-hidden'),
+      'true',
+      'two empty <i> inside a dialog are noise to a screen reader',
+    );
+    assert.equal(
+      find(el, 'version').textContent,
+      'v2.3.18',
+      'the version is the first thing anyone needs when reporting a fault',
+    );
   } finally {
     uninstallFakeWindow();
     uninstallFakeDocument();
@@ -225,7 +239,11 @@ test('a click anywhere else on the page closes the panel', () => {
   installFakeWindow();
   let closed = 0;
   try {
-    const panel = createSettingsPanel({ onClose: () => { closed += 1; } });
+    const panel = createSettingsPanel({
+      onClose: () => {
+        closed += 1;
+      },
+    });
     globalThis.document.body.appendChild(panel.element);
     const elsewhere = globalThis.document.createElement('div');
     globalThis.document.body.appendChild(elsewhere);
@@ -243,7 +261,11 @@ test('a click INSIDE the panel never closes it', () => {
   installFakeWindow();
   let closed = 0;
   try {
-    const panel = createSettingsPanel({ onClose: () => { closed += 1; } });
+    const panel = createSettingsPanel({
+      onClose: () => {
+        closed += 1;
+      },
+    });
     globalThis.document.body.appendChild(panel.element);
     // The endpoint input is as deep as the panel gets; if containment is wrong
     // anywhere it is wrong here.
@@ -265,7 +287,12 @@ test('a click on the chip does not close-then-reopen', () => {
   try {
     const chip = globalThis.document.createElement('div');
     globalThis.document.body.appendChild(chip);
-    const panel = createSettingsPanel({ anchor: chip, onClose: () => { closed += 1; } });
+    const panel = createSettingsPanel({
+      anchor: chip,
+      onClose: () => {
+        closed += 1;
+      },
+    });
     globalThis.document.body.appendChild(panel.element);
 
     globalThis.document.dispatch('pointerdown', { target: chip });
@@ -295,7 +322,6 @@ test('closing removes the document listener, however it was closed', () => {
   }
 });
 
-
 test('placed again once on the page, a chip in the bottom corner gets a panel whose bottom fits', () => {
   // The first placement runs before the panel is in the document, when it has
   // no height yet, so only the second one can pull it up off the bottom edge.
@@ -314,7 +340,7 @@ test('placed again once on the page, a chip in the bottom corner gets a panel wh
   }
 });
 
-test('opening a backup\'s confirm row places the grown panel again', () => {
+test("opening a backup's confirm row places the grown panel again", () => {
   installFakeDocument();
   installFakeWindow({ width: 1280, height: 800 });
   try {
@@ -338,7 +364,10 @@ test('with a key set, Backups leads with the server copy, which restores through
     const asked = [];
     const panel = createSettingsPanel({
       serverCopy: true,
-      onRestore: async id => { asked.push(id); return { ok: true, message: 'ok' }; }
+      onRestore: async (id) => {
+        asked.push(id);
+        return { ok: true, message: 'ok' };
+      },
     });
     const rows = findAll(panel.element, 'backup-row');
     assert.equal(rows.length, 1, 'the server row, even with no local backups');
@@ -346,7 +375,9 @@ test('with a key set, Backups leads with the server copy, which restores through
     assert.ok(find(panel.element, 'backups-empty'), 'the no-backups note still shows');
     find(rows[0], 'restore').dispatch('click');
     find(rows[0], 'restore-confirm').dispatch('click');
-    await new Promise(resolve => { setImmediate(resolve); });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
     assert.deepEqual(asked, ['server']);
   } finally {
     uninstallFakeWindow();

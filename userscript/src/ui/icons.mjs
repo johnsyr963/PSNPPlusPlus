@@ -37,7 +37,9 @@ export function makeIcon(doc, name, className = 'psnppp-ic') {
   img.setAttribute('aria-hidden', 'true');
   img.setAttribute('draggable', 'false');
   img.setAttribute('data-icon', name);
-  img.addEventListener?.('error', () => { img.style.display = 'none'; });
+  img.addEventListener?.('error', () => {
+    img.style.display = 'none';
+  });
   setIcon(img, name);
   return img;
 }

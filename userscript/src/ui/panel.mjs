@@ -41,7 +41,7 @@ import { PANEL_ID, PANEL_WIDTH_PX, EDGE_INSET_PX, CHIP_FALLBACK_SIZE } from './t
 
 const TABS = [
   { name: 'sync', label: 'Sync', icon: 'sync-tab' },
-  { name: 'backups', label: 'Backups', icon: 'backups-tab' }
+  { name: 'backups', label: 'Backups', icon: 'backups-tab' },
 ];
 
 // =============================================================================
@@ -77,7 +77,7 @@ export function createSettingsPanel({
   // Why it is empty, when that is not simply "there is none".
   // Shown beside the wordmark. Passed in rather than read here so the panel
   // stays free of GM_info and keeps rendering in node under the test runner.
-  version = null
+  version = null,
 } = {}) {
   const make = (tag, className, text) => {
     const node = doc.createElement(tag);
@@ -152,7 +152,7 @@ export function createSettingsPanel({
       ['last-sync', sinceLabel(stats.syncedAt, now), 'Synced'],
       ['revision', stats.revision == null ? '—' : String(stats.revision), 'Revision'],
       ['lists', String(Number(stats.lists) || 0), 'Lists'],
-      ['games', String(Number(stats.games) || 0), 'Games']
+      ['games', String(Number(stats.games) || 0), 'Games'],
     ];
     for (const [icon, value, caption] of cells) {
       const cell = tag(make('div', 'psnppp-stat'), 'stat');
@@ -192,10 +192,7 @@ export function createSettingsPanel({
   // stored — never any part of it, and not even its length.
   keyInput.value = '';
   keyField.appendChild(keyInput);
-  keyField.appendChild(tag(
-    make('div', 'psnppp-hint', describeStoredKey(config?.key)),
-    'keyhint'
-  ));
+  keyField.appendChild(tag(make('div', 'psnppp-hint', describeStoredKey(config?.key)), 'keyhint'));
   syncPane.appendChild(keyField);
 
   const syncActions = make('div', 'psnppp-actions');
@@ -210,7 +207,7 @@ export function createSettingsPanel({
   // caller's onClose) is outside its own try, and a throw there would discard a
   // save that actually happened, in silence.
   saveButton.addEventListener('click', () => {
-    submit().catch(error => {
+    submit().catch((error) => {
       showMessage(describeFailure(error, 'Could not save your settings'), { error: true });
     });
   });
@@ -225,11 +222,16 @@ export function createSettingsPanel({
     backupsPane.appendChild(backupRow({ id: 'server', server: true }));
   }
   if (backups.length === 0) {
-    backupsPane.appendChild(tag(
-      withIcon(make('div', 'psnppp-empty'), 'empty',
-        'No backups yet. One is taken each day, and before any merge that would remove something.'),
-      'backups-empty'
-    ));
+    backupsPane.appendChild(
+      tag(
+        withIcon(
+          make('div', 'psnppp-empty'),
+          'empty',
+          'No backups yet. One is taken each day, and before any merge that would remove something.',
+        ),
+        'backups-empty',
+      ),
+    );
   } else {
     // Rendered in the order given, which listBackups already guarantees is
     // newest first — the same order the old numbered menu printed.
@@ -245,12 +247,16 @@ export function createSettingsPanel({
     row.appendChild(makeIcon(doc, entry?.server ? 'server-copy' : 'daily-backup', 'psnppp-ic psnppp-rowic'));
 
     const main = make('div', 'psnppp-rowmain', entry?.server ? 'Server copy' : stamp(entry?.at));
-    main.appendChild(tag(
-      make('span', 'psnppp-rowmeta', entry?.server
-        ? 'on your sync server'
-        : countOf(Number(entry?.listCount) || 0, 'list')),
-      'backup-count'
-    ));
+    main.appendChild(
+      tag(
+        make(
+          'span',
+          'psnppp-rowmeta',
+          entry?.server ? 'on your sync server' : countOf(Number(entry?.listCount) || 0, 'list'),
+        ),
+        'backup-count',
+      ),
+    );
     row.appendChild(main);
 
     const restoreButton = tag(withIcon(make('button', 'psnppp-btn'), 'restore', 'Restore'), 'restore');
@@ -261,8 +267,13 @@ export function createSettingsPanel({
     // the thing being confirmed stays on screen next to the answer. It replaces
     // the row's own action, which is why a stray Enter cannot reach it.
     const confirm = tag(make('div', 'psnppp-confirm'), 'backup-confirm');
-    confirm.appendChild(make('div', null,
-      entry?.server ? 'Replace your lists with the server copy?' : 'Replace your lists with this backup?'));
+    confirm.appendChild(
+      make(
+        'div',
+        null,
+        entry?.server ? 'Replace your lists with the server copy?' : 'Replace your lists with this backup?',
+      ),
+    );
     const confirmActions = make('div', 'psnppp-actions');
 
     const keepButton = tag(make('button', 'psnppp-btn', 'Keep mine'), 'restore-cancel');
@@ -276,7 +287,7 @@ export function createSettingsPanel({
     const goButton = tag(make('button', 'psnppp-btn psnppp-btn-danger', 'Replace lists'), 'restore-confirm');
     goButton.setAttribute('type', 'button');
     goButton.addEventListener('click', () => {
-      runRestore(entry?.id, goButton).catch(error => {
+      runRestore(entry?.id, goButton).catch((error) => {
         // Re-enabled here too: a throw past runRestore's own branches would
         // otherwise leave the destructive button permanently dead and silent.
         goButton.disabled = false;
@@ -328,12 +339,14 @@ export function createSettingsPanel({
     // document, and psnprofiles.com may well have a delegated anchor handler.
     // Stopping propagation keeps the click ours, per this file's rule that no
     // listener of ours reaches the page.
-    node.addEventListener('click', event => event.stopPropagation());
+    node.addEventListener('click', (event) => event.stopPropagation());
     return node;
   };
 
-  const GLOBE = 'M8 0a8 8 0 100 16A8 8 0 008 0zM6.6 1.6a10.8 10.8 0 00-1.3 3.2H2.9a6.6 6.6 0 013.7-3.2zM2.2 6.2h2.9a15 15 0 000 3.6H2.2a6.6 6.6 0 010-3.6zm.7 5h2.4a10.8 10.8 0 001.3 3.2 6.6 6.6 0 01-3.7-3.2zM8 14.6c-.7-.7-1.3-1.9-1.6-3.4h3.2c-.3 1.5-.9 2.7-1.6 3.4zm1.8-4.8H6.2a13.6 13.6 0 010-3.6h3.6a13.6 13.6 0 010 3.6zM8 1.4c.7.7 1.3 1.9 1.6 3.4H6.4C6.7 3.3 7.3 2.1 8 1.4zm1.4.2a6.6 6.6 0 013.7 3.2h-2.4a10.8 10.8 0 00-1.3-3.2zm1.5 4.6h2.9a6.6 6.6 0 010 3.6h-2.9a15 15 0 000-3.6zm-.2 5h2.4a6.6 6.6 0 01-3.7 3.2 10.8 10.8 0 001.3-3.2z';
-  const GITHUB = 'M8 0C3.6 0 0 3.6 0 8a8 8 0 005.5 7.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.9.9 2.4.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 014 0c1.5-1 2.2-.8 2.2-.8.5 1.1.2 1.9.1 2.1.5.5.8 1.2.8 2.1 0 3.1-1.8 3.8-3.6 4 .3.3.6.8.6 1.6v2.2c0 .2.1.5.5.4A8 8 0 0016 8c0-4.4-3.6-8-8-8z';
+  const GLOBE =
+    'M8 0a8 8 0 100 16A8 8 0 008 0zM6.6 1.6a10.8 10.8 0 00-1.3 3.2H2.9a6.6 6.6 0 013.7-3.2zM2.2 6.2h2.9a15 15 0 000 3.6H2.2a6.6 6.6 0 010-3.6zm.7 5h2.4a10.8 10.8 0 001.3 3.2 6.6 6.6 0 01-3.7-3.2zM8 14.6c-.7-.7-1.3-1.9-1.6-3.4h3.2c-.3 1.5-.9 2.7-1.6 3.4zm1.8-4.8H6.2a13.6 13.6 0 010-3.6h3.6a13.6 13.6 0 010 3.6zM8 1.4c.7.7 1.3 1.9 1.6 3.4H6.4C6.7 3.3 7.3 2.1 8 1.4zm1.4.2a6.6 6.6 0 013.7 3.2h-2.4a10.8 10.8 0 00-1.3-3.2zm1.5 4.6h2.9a6.6 6.6 0 010 3.6h-2.9a15 15 0 000-3.6zm-.2 5h2.4a6.6 6.6 0 01-3.7 3.2 10.8 10.8 0 001.3-3.2z';
+  const GITHUB =
+    'M8 0C3.6 0 0 3.6 0 8a8 8 0 005.5 7.6c.4.1.5-.2.5-.4v-1.4c-2.2.5-2.7-1-2.7-1-.4-.9-.9-1.2-.9-1.2-.7-.5.1-.5.1-.5.8.1 1.2.8 1.2.8.7 1.2 1.9.9 2.4.7.1-.5.3-.9.5-1.1-1.8-.2-3.6-.9-3.6-4 0-.9.3-1.6.8-2.1-.1-.2-.4-1 .1-2.1 0 0 .7-.2 2.2.8a7.5 7.5 0 014 0c1.5-1 2.2-.8 2.2-.8.5 1.1.2 1.9.1 2.1.5.5.8 1.2.8 2.1 0 3.1-1.8 3.8-3.6 4 .3.3.6.8.6 1.6v2.2c0 .2.1.5.5.4A8 8 0 0016 8c0-4.4-3.6-8-8-8z';
 
   foot.appendChild(link('https://trippixn.com', 'trippixn.com', GLOBE, 'link-site'));
   foot.appendChild(make('span', 'psnppp-spacer'));
@@ -423,7 +436,9 @@ export function createSettingsPanel({
     // the page's life, on a page we do not own.
     try {
       detachOutside();
-    } catch { /* nothing to do; the panel is going away regardless */ }
+    } catch {
+      /* nothing to do; the panel is going away regardless */
+    }
     try {
       element.remove?.();
     } catch (error) {
@@ -436,7 +451,7 @@ export function createSettingsPanel({
     }
   }
 
-  element.addEventListener('keydown', event => {
+  element.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' && event.key !== 'Esc') return;
     // Scoped to the panel: Escape elsewhere on psnprofiles.com still belongs to
     // psnprofiles.com.
@@ -469,7 +484,7 @@ export function createSettingsPanel({
    * immediately reopen it there, which reads as the chip not working.
    */
   detachOutside = (() => {
-    const onOutsidePointerDown = event => {
+    const onOutsidePointerDown = (event) => {
       const target = event?.target ?? null;
       if (target == null) return;
       if (element.contains?.(target)) return;
@@ -497,11 +512,9 @@ export function createSettingsPanel({
   function position() {
     const view = {
       width: globalThis.window?.innerWidth ?? 0,
-      height: globalThis.window?.innerHeight ?? 0
+      height: globalThis.window?.innerHeight ?? 0,
     };
-    const rect = typeof anchor?.getBoundingClientRect === 'function'
-      ? anchor.getBoundingClientRect()
-      : null;
+    const rect = typeof anchor?.getBoundingClientRect === 'function' ? anchor.getBoundingClientRect() : null;
     if (!rect || !view.width || !view.height) {
       // No measurable chip: sit where the stylesheet parks the chip, one chip
       // height higher. Derived rather than typed, so it follows the chip.
@@ -540,8 +553,9 @@ export function createSettingsPanel({
     // Either measurement, whichever the environment offers; 0 is a fine answer
     // for a panel that has not been laid out, since clampAxis treats a
     // zero-height box as one that fits anywhere.
-    const measured = [element.offsetHeight, element.getBoundingClientRect?.()?.height]
-      .find(value => Number.isFinite(value) && value > 0);
+    const measured = [element.offsetHeight, element.getBoundingClientRect?.()?.height].find(
+      (value) => Number.isFinite(value) && value > 0,
+    );
     const height = measured ?? 0;
     element.style.top = `${Math.round(clampAxis(rect.top, height, view.height, EDGE_INSET_PX))}px`;
     element.style.bottom = 'auto';

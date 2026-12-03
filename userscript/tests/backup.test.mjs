@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  saveBackup, saveDailyBackup, listBackups, restoreBackup, easternDay, MAX_BACKUPS
+  saveBackup,
+  saveDailyBackup,
+  listBackups,
+  restoreBackup,
+  easternDay,
+  MAX_BACKUPS,
 } from '../src/storage/backup.mjs';
 
 /**
@@ -25,7 +30,7 @@ function installFakeGM() {
     },
     async deleteValue(key) {
       store.delete(key);
-    }
+    },
   };
   return store;
 }
@@ -71,14 +76,14 @@ test('the index is capped and evicted entries are actually deleted', async () =>
 
     // The oldest backup (first saved) should have been evicted from the index...
     const oldestId = ids[0];
-    assert.ok(!index.some(entry => entry.id === oldestId));
+    assert.ok(!index.some((entry) => entry.id === oldestId));
 
     // ...and its stored value must actually be gone, not just dropped from the index.
     assert.equal(store.has(oldestId), false);
 
     // The newest MAX_BACKUPS should still be present and retrievable.
     for (const id of ids.slice(1)) {
-      assert.ok(index.some(entry => entry.id === id));
+      assert.ok(index.some((entry) => entry.id === id));
       await assert.doesNotReject(() => restoreBackup(id));
     }
   } finally {
@@ -102,7 +107,10 @@ test('listBackups returns newest-first', async () => {
     const id2 = await saveBackup([{ id: 'b' }], 2000);
     const id3 = await saveBackup([{ id: 'c' }], 3000);
     const index = await listBackups();
-    assert.deepEqual(index.map(entry => entry.id), [id3, id2, id1]);
+    assert.deepEqual(
+      index.map((entry) => entry.id),
+      [id3, id2, id1],
+    );
   } finally {
     uninstallFakeGM();
   }
@@ -119,12 +127,14 @@ test('an index written under a larger cap collapses on the next READ', async () 
     const index = await listBackups();
 
     assert.equal(index.length, MAX_BACKUPS, 'the read applies the current cap');
-    assert.deepEqual(index.map(e => e.id), legacy.slice(0, MAX_BACKUPS).map(e => e.id),
-      'and keeps the newest, not an arbitrary three');
+    assert.deepEqual(
+      index.map((e) => e.id),
+      legacy.slice(0, MAX_BACKUPS).map((e) => e.id),
+      'and keeps the newest, not an arbitrary three',
+    );
     // The read does NOT write. It used to, and that raced the sync cycle's own
     // save and turned a rejected GM write into "no backups yet" over good data.
-    assert.deepEqual(await GM.getValue('psnppp.backups', []), legacy,
-      'storage is untouched by a read');
+    assert.deepEqual(await GM.getValue('psnppp.backups', []), legacy, 'storage is untouched by a read');
     for (const entry of legacy) {
       assert.equal(store.has(entry.id), true, 'and no blob is deleted by a read');
     }
@@ -145,8 +155,11 @@ test('the next save is what reclaims the over-cap blobs', async () => {
     for (const entry of legacy.slice(MAX_BACKUPS - 1)) {
       assert.equal(store.has(entry.id), false, 'evicted blobs are deleted, not orphaned');
     }
-    assert.deepEqual((await GM.getValue('psnppp.backups', [])).map(e => e.id), index.map(e => e.id),
-      'and the trim is persisted by the write path');
+    assert.deepEqual(
+      (await GM.getValue('psnppp.backups', [])).map((e) => e.id),
+      index.map((e) => e.id),
+      'and the trim is persisted by the write path',
+    );
   } finally {
     uninstallFakeGM();
   }
@@ -166,7 +179,10 @@ test('a protected entry survives a save that would otherwise evict it', async ()
     await saveBackup([{ id: 'safety' }], 9000, { protect: oldest });
 
     const index = await listBackups();
-    assert.ok(index.some(e => e.id === oldest), 'the protected entry is still indexed');
+    assert.ok(
+      index.some((e) => e.id === oldest),
+      'the protected entry is still indexed',
+    );
     assert.equal(store.has(oldest), true, 'and its stored value still exists');
     await assert.doesNotReject(() => restoreBackup(oldest));
     assert.equal(index.length, MAX_BACKUPS + 1, 'one over the cap, for the length of the restore');
@@ -188,14 +204,13 @@ test('without protection the cap is still enforced exactly', async () => {
   }
 });
 
-
 // ---------------------------------------------------------------------------
 // One snapshot per Eastern day
 // ---------------------------------------------------------------------------
 
 // Deliberately expressed as UTC instants, because the whole point is that the
 // Eastern DAY and the UTC day disagree for five hours out of every twenty-four.
-const AUG10_8PM_ET = Date.parse('2026-08-11T00:00:00Z');  // Aug 10, 20:00 EDT
+const AUG10_8PM_ET = Date.parse('2026-08-11T00:00:00Z'); // Aug 10, 20:00 EDT
 const AUG10_11PM_ET = Date.parse('2026-08-11T03:30:00Z'); // Aug 10, 23:30 EDT
 const AUG11_12AM_ET = Date.parse('2026-08-11T04:30:00Z'); // Aug 11, 00:30 EDT
 
@@ -203,8 +218,11 @@ test('the Eastern day is the Eastern day, not the UTC day', () => {
   // 8pm Eastern is already tomorrow in UTC. Keying off UTC would roll the day
   // over at 8pm local and take a second "daily" backup the same evening.
   assert.equal(easternDay(AUG10_8PM_ET), '2026-08-10');
-  assert.equal(new Date(AUG10_8PM_ET).toISOString().slice(0, 10), '2026-08-11',
-    'the fixture really does straddle the UTC boundary');
+  assert.equal(
+    new Date(AUG10_8PM_ET).toISOString().slice(0, 10),
+    '2026-08-11',
+    'the fixture really does straddle the UTC boundary',
+  );
 });
 
 test('the Eastern day follows DST, not a fixed offset', () => {
@@ -225,7 +243,7 @@ test('a second sync on the same Eastern day does not take another backup', async
   }
 });
 
-test('crossing midnight Eastern takes the new day\'s backup', async () => {
+test("crossing midnight Eastern takes the new day's backup", async () => {
   installFakeGM();
   try {
     await saveDailyBackup([{ id: 'a' }], AUG10_11PM_ET);
@@ -239,7 +257,7 @@ test('crossing midnight Eastern takes the new day\'s backup', async () => {
 test('daily backups still evict the oldest at the cap', async () => {
   const store = installFakeGM();
   try {
-    const day = n => Date.parse(`2026-08-${String(n).padStart(2, '0')}T16:00:00Z`);
+    const day = (n) => Date.parse(`2026-08-${String(n).padStart(2, '0')}T16:00:00Z`);
     const ids = [];
     for (let d = 1; d <= MAX_BACKUPS + 1; d++) ids.push(await saveDailyBackup([{ id: `l${d}` }], day(d)));
     const index = await listBackups();
@@ -253,7 +271,11 @@ test('daily backups still evict the oldest at the cap', async () => {
 test('a backup holds every list in one entry', async () => {
   installFakeGM();
   try {
-    const lists = [{ id: 'a', games: [1] }, { id: 'b', games: [2] }, { id: 'c', games: [3] }];
+    const lists = [
+      { id: 'a', games: [1] },
+      { id: 'b', games: [2] },
+      { id: 'c', games: [3] },
+    ];
     const id = await saveDailyBackup(lists, AUG10_8PM_ET);
     assert.deepEqual(await restoreBackup(id), lists, 'restoring returns all three together');
     assert.equal((await listBackups())[0].listCount, 3, 'and the row counts all three');
@@ -308,8 +330,11 @@ test('force bypasses the daily gate, because a lossy write must never be ratione
 
     const forced = await saveDailyBackup([{ id: 'afternoon' }], AUG10_11PM_ET, { force: true });
     assert.notEqual(forced, null, 'a write that removes local content always snapshots');
-    assert.deepEqual(await restoreBackup(forced), [{ id: 'afternoon' }],
-      'and it holds the pre-write state, which exists nowhere else');
+    assert.deepEqual(
+      await restoreBackup(forced),
+      [{ id: 'afternoon' }],
+      'and it holds the pre-write state, which exists nowhere else',
+    );
   } finally {
     uninstallFakeGM();
   }

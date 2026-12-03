@@ -12,8 +12,18 @@ import { emptyDoc, toDoc } from '../src/sync/doc.mjs';
 import { stampChanges } from '../src/sync/merger.mjs';
 import { describeFailure } from '../src/ui/panel-text.mjs';
 import { createSettingsPanel } from '../src/ui/panel.mjs';
-import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow,
-  installFakeGM, uninstallFakeGM, fakeStorage, find, findAll, isVisible } from './fake-dom.mjs';
+import {
+  installFakeDocument,
+  uninstallFakeDocument,
+  installFakeWindow,
+  uninstallFakeWindow,
+  installFakeGM,
+  uninstallFakeGM,
+  fakeStorage,
+  find,
+  findAll,
+  isVisible,
+} from './fake-dom.mjs';
 
 /**
  * main.mjs is the browser entry point and is otherwise verified in a real
@@ -30,12 +40,23 @@ import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstal
  */
 
 const list = (id, name, games = []) => ({
-  id, name, tags: [], removeStartedGames: false, removeGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games
+  id,
+  name,
+  tags: [],
+  removeStartedGames: false,
+  removeGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games,
 });
 
 /** Drain the microtask queue so the panel's async work has finished. */
-const settle = () => new Promise(resolve => { setImmediate(resolve); });
+const settle = () =>
+  new Promise((resolve) => {
+    setImmediate(resolve);
+  });
 
 /**
  * Open the settings panel and hand back everything a test needs to drive it.
@@ -52,9 +73,11 @@ async function openPanel(storage) {
     dom,
     fake,
     closed,
-    get panel() { return dom.panel; },
-    node: name => find(dom.panel, name),
-    nodes: name => findAll(dom.panel, name),
+    get panel() {
+      return dom.panel;
+    },
+    node: (name) => find(dom.panel, name),
+    nodes: (name) => findAll(dom.panel, name),
     async click(name) {
       const node = find(dom.panel, name);
       assert.ok(node, `no such control: ${name}`);
@@ -74,12 +97,12 @@ async function openPanel(storage) {
       find(dom.panel, 'close')?.dispatch('click');
       uninstallFakeWindow();
       uninstallFakeDocument();
-    }
+    },
   };
 }
 
 /** Every assertion that "no browser dialog was used" shares this. */
-const assertNoDialogs = fake => {
+const assertNoDialogs = (fake) => {
   assert.deepEqual(fake.prompts, [], 'window.prompt must be gone from the settings path');
   assert.deepEqual(fake.confirms, [], 'window.confirm must be gone from the settings path');
   assert.deepEqual(fake.alerts, [], `window.alert must be gone: ${fake.alerts.join(' | ')}`);
@@ -130,7 +153,7 @@ test('a second request closes the open panel rather than stacking another', asyn
   }
 });
 
-test('the panel never focuses itself — this is somebody else\'s page', async () => {
+test("the panel never focuses itself — this is somebody else's page", async () => {
   installFakeGM();
   const storage = fakeStorage();
   try {
@@ -139,7 +162,9 @@ test('the panel never focuses itself — this is somebody else\'s page', async (
       let focused = 0;
       for (const name of ['endpoint', 'key']) {
         const node = ui.node(name);
-        node.focus = () => { focused += 1; };
+        node.focus = () => {
+          focused += 1;
+        };
       }
       // Nothing has run since the panel was built, so if it were going to steal
       // the caret it would already have done it; re-opening proves the same.
@@ -181,7 +206,7 @@ test('two requests that overlap while storage is being read still yield one pane
   }
 });
 
-test('an unreadable backup index does not replace the user\'s endpoint with the default', async () => {
+test("an unreadable backup index does not replace the user's endpoint with the default", async () => {
   // The three reads used to share one try, sequentially, so a listBackups
   // failure skipped loadConfig entirely — the form then rendered
   // DEFAULT_ENDPOINT over the real one, and Save would have committed it.
@@ -196,8 +221,11 @@ test('an unreadable backup index does not replace the user\'s endpoint with the 
   try {
     const ui = await openPanel(storage);
     try {
-      assert.equal(ui.node('endpoint').value, 'https://mine.test/api',
-        'the real endpoint must survive an unrelated read failure');
+      assert.equal(
+        ui.node('endpoint').value,
+        'https://mine.test/api',
+        'the real endpoint must survive an unrelated read failure',
+      );
       assert.match(ui.node('keyhint').textContent, /already stored/i);
       assert.match(ui.node('message').textContent, /backup index is corrupt/);
     } finally {
@@ -216,20 +244,24 @@ test('a thrown null or undefined never reaches the user as the word "undefined"'
     await saveBackup([list('b', 'B')], 1000);
     // restoreBackup throws a plain Error, so force the exotic case at the layer
     // that actually converts it.
-    assert.equal(describeFailure(null, 'Could not restore that backup'),
-      'Could not restore that backup.');
-    assert.equal(describeFailure(undefined, 'Could not save your settings'),
-      'Could not save your settings.');
+    assert.equal(describeFailure(null, 'Could not restore that backup'), 'Could not restore that backup.');
+    assert.equal(describeFailure(undefined, 'Could not save your settings'), 'Could not save your settings.');
     assert.equal(describeFailure({}, 'Settings failed'), 'Settings failed.');
-    assert.equal(describeFailure(new Error('disk is full'), 'Settings failed'),
-      'Settings failed: disk is full');
+    assert.equal(describeFailure(new Error('disk is full'), 'Settings failed'), 'Settings failed: disk is full');
     // An object whose message getter throws must not fault inside the catch.
-    const hostile = { get message() { throw new Error('nope'); } };
+    const hostile = {
+      get message() {
+        throw new Error('nope');
+      },
+    };
     assert.doesNotThrow(() => describeFailure(hostile, 'Settings failed'));
 
     for (const bad of [null, undefined, {}, hostile]) {
-      assert.doesNotMatch(describeFailure(bad, 'Settings failed'), /undefined|null|\[object/,
-        `describeFailure(${String(bad === hostile ? 'hostile' : bad)}) leaked a raw coercion`);
+      assert.doesNotMatch(
+        describeFailure(bad, 'Settings failed'),
+        /undefined|null|\[object/,
+        `describeFailure(${String(bad === hostile ? 'hostile' : bad)}) leaked a raw coercion`,
+      );
     }
   } finally {
     uninstallFakeGM();
@@ -248,14 +280,13 @@ test('a malformed result from the wiring is a failure, never a silent success', 
       const panel = createSettingsPanel({
         backups: [{ id: 'b1', at: 1000, listCount: 3 }],
         onSave: async () => result,
-        onRestore: async () => result
+        onRestore: async () => result,
       });
       dom.body.appendChild(panel.element);
 
       find(panel.element, 'save').dispatch('click');
       await settle();
-      assert.ok(isVisible(find(panel.element, 'message')),
-        `save must report ${JSON.stringify(result)} as a failure`);
+      assert.ok(isVisible(find(panel.element, 'message')), `save must report ${JSON.stringify(result)} as a failure`);
       assert.equal(find(panel.element, 'message').getAttribute('role'), 'alert');
       assert.ok(panel.element.parentNode ?? panel.element.parent, 'and must not close');
 
@@ -263,8 +294,11 @@ test('a malformed result from the wiring is a failure, never a silent success', 
       find(row, 'restore').dispatch('click');
       find(row, 'restore-confirm').dispatch('click');
       await settle();
-      assert.match(find(panel.element, 'message').textContent, /could not restore/i,
-        `restore must report ${JSON.stringify(result)} as a failure`);
+      assert.match(
+        find(panel.element, 'message').textContent,
+        /could not restore/i,
+        `restore must report ${JSON.stringify(result)} as a failure`,
+      );
       // The button has to come back, or the escape hatch is a one-shot.
       assert.equal(find(row, 'restore-confirm').disabled, false);
       panel.close();
@@ -300,10 +334,12 @@ test('the stored key is never painted into the form', async () => {
     const ui = await openPanel(storage);
     try {
       assert.equal(ui.node('key').value, '', 'the key field must start empty');
-      assert.equal(ui.node('endpoint').value, 'https://example.test/api',
-        'the endpoint is not a secret and stays pre-filled');
-      assert.equal(ui.panel.textContent.includes('super-secret-key'), false,
-        'the key leaked into the panel');
+      assert.equal(
+        ui.node('endpoint').value,
+        'https://example.test/api',
+        'the endpoint is not a secret and stays pre-filled',
+      );
+      assert.equal(ui.panel.textContent.includes('super-secret-key'), false, 'the key leaked into the panel');
       assert.match(ui.node('keyhint').textContent, /already stored/i);
     } finally {
       ui.teardown();
@@ -353,8 +389,7 @@ test('an http endpoint is refused with the reason on screen, and nothing is stor
       assert.match(message.textContent, /https/i);
       assert.equal(message.getAttribute('role'), 'alert');
       assert.ok(ui.dom.panel, 'a refused save must not close the panel');
-      assert.deepEqual(await loadConfig(),
-        { endpoint: 'https://good.test/api', key: 'super-secret-key' });
+      assert.deepEqual(await loadConfig(), { endpoint: 'https://good.test/api', key: 'super-secret-key' });
       assertNoDialogs(ui.fake);
     } finally {
       ui.teardown();
@@ -381,8 +416,7 @@ test('cancelling changes nothing at all', async () => {
       await ui.click('cancel');
       await ui.closed;
 
-      assert.deepEqual(await loadConfig(),
-        { endpoint: 'https://good.test/api', key: 'super-secret-key' });
+      assert.deepEqual(await loadConfig(), { endpoint: 'https://good.test/api', key: 'super-secret-key' });
       assert.equal(storage.getItem(LISTS_KEY), listsBefore);
       assert.equal(ui.fake.wasReloaded(), false);
       assert.equal((await listBackups()).length, 1, 'cancelling must not take a backup');
@@ -451,9 +485,15 @@ test('restoring the oldest of a full backup log succeeds without evicting itself
       find(oldestRow, 'restore-confirm').dispatch('click');
       await settle();
 
-      assert.deepEqual(readLists(storage).map(l => l.id), ['oldest']);
-      assert.equal(/could not|failed/i.test(ui.node('message').textContent), false,
-        `unexpected failure: ${ui.node('message').textContent}`);
+      assert.deepEqual(
+        readLists(storage).map((l) => l.id),
+        ['oldest'],
+      );
+      assert.equal(
+        /could not|failed/i.test(ui.node('message').textContent),
+        false,
+        `unexpected failure: ${ui.node('message').textContent}`,
+      );
       assert.ok(ui.fake.wasReloaded());
       assertNoDialogs(ui.fake);
     } finally {
@@ -479,8 +519,10 @@ test('the backup rows are newest first, with the time and the list count', async
       // Newest first: the two-list snapshot was taken second.
       assert.match(find(rows[0], 'backup-count').textContent, /2 lists/);
       assert.match(find(rows[1], 'backup-count').textContent, /1 list\b/);
-      assert.match(rows[0].textContent, new RegExp(new Date(2000).toLocaleString()
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.match(
+        rows[0].textContent,
+        new RegExp(new Date(2000).toLocaleString().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')),
+      );
     } finally {
       ui.teardown();
     }
@@ -584,7 +626,9 @@ test('settings that cannot be read still open a panel, with the reason showing',
   // unreadable would take away the credential form too — and re-entering
   // credentials is a plausible fix for exactly that.
   installFakeGM();
-  globalThis.GM.getValue = async () => { throw new Error('extension storage is unavailable'); };
+  globalThis.GM.getValue = async () => {
+    throw new Error('extension storage is unavailable');
+  };
   const storage = fakeStorage();
   try {
     const ui = await openPanel(storage);
@@ -637,7 +681,6 @@ test('a well-shaped base is returned untouched', async () => {
   }
 });
 
-
 // --- left-click on the chip: setup vs. sync-now -----------------------------
 //
 // A left-click used to always call sync(), which bails out to the same
@@ -650,8 +693,12 @@ test('with no key stored, a chip click opens settings instead of syncing', async
   let syncCalls = 0;
   await handleSyncNowClick({
     loadConfig: async () => ({ endpoint: 'https://example.test', key: '' }),
-    openSettings: async () => { openSettingsCalls += 1; },
-    sync: async () => { syncCalls += 1; }
+    openSettings: async () => {
+      openSettingsCalls += 1;
+    },
+    sync: async () => {
+      syncCalls += 1;
+    },
   });
   assert.equal(openSettingsCalls, 1);
   assert.equal(syncCalls, 0);
@@ -662,8 +709,12 @@ test('with a key stored, a chip click syncs and does not open settings', async (
   let syncCalls = 0;
   await handleSyncNowClick({
     loadConfig: async () => ({ endpoint: 'https://example.test', key: 'sekrit' }),
-    openSettings: async () => { openSettingsCalls += 1; },
-    sync: async () => { syncCalls += 1; }
+    openSettings: async () => {
+      openSettingsCalls += 1;
+    },
+    sync: async () => {
+      syncCalls += 1;
+    },
   });
   assert.equal(syncCalls, 1);
   assert.equal(openSettingsCalls, 0);
@@ -708,14 +759,21 @@ test('a sync that changed nothing keeps the plain synced text, no reload mention
 // and the tooltip is the one place it can go without adding UI chrome — the
 // chip's LABEL stays short and comes from indicator.mjs's fixed state table.
 
-const delta = over => ({
-  listsAdded: 0, listsRemoved: 0, gamesAdded: 0, gamesRemoved: 0, listsLinked: 0, ...over
+const delta = (over) => ({
+  listsAdded: 0,
+  listsRemoved: 0,
+  gamesAdded: 0,
+  gamesRemoved: 0,
+  listsLinked: 0,
+  ...over,
 });
 
 test('the delta appears in the tooltip detail', () => {
   const { detail } = describeSyncResult({
-    status: 'synced', revision: 7, changed: true,
-    delta: delta({ gamesAdded: 3, gamesRemoved: 1, listsAdded: 2, listsRemoved: 1, listsLinked: 1 })
+    status: 'synced',
+    revision: 7,
+    changed: true,
+    delta: delta({ gamesAdded: 3, gamesRemoved: 1, listsAdded: 2, listsRemoved: 1, listsLinked: 1 }),
   });
   assert.match(detail, /3 games/);
   assert.match(detail, /1 game\b/);
@@ -727,13 +785,19 @@ test('the delta appears in the tooltip detail', () => {
 
 test('the delta is singular or plural as the counts require', () => {
   const one = describeSyncResult({
-    status: 'synced', revision: 1, changed: true, delta: delta({ gamesAdded: 1 })
+    status: 'synced',
+    revision: 1,
+    changed: true,
+    delta: delta({ gamesAdded: 1 }),
   }).detail;
   assert.match(one, /\b1 game\b/);
   assert.doesNotMatch(one, /1 games/);
 
   const many = describeSyncResult({
-    status: 'synced', revision: 1, changed: true, delta: delta({ gamesAdded: 4 })
+    status: 'synced',
+    revision: 1,
+    changed: true,
+    delta: delta({ gamesAdded: 4 }),
   }).detail;
   assert.match(many, /\b4 games\b/);
 });
@@ -752,7 +816,10 @@ test('a change with no countable delta still says something true', () => {
   // A rename or a reorder moves none of the five counters but genuinely wrote.
   // Reporting "0 games" there would be worse than saying nothing specific.
   const { detail } = describeSyncResult({
-    status: 'synced', revision: 7, changed: true, delta: delta()
+    status: 'synced',
+    revision: 7,
+    changed: true,
+    delta: delta(),
   });
   assert.doesNotMatch(detail, /\b0\b/);
   assert.match(detail, /Revision 7/);
@@ -779,10 +846,13 @@ test('a quiet cycle cannot repaint the chip out of the reload state', () => {
 
   paint('syncing');
   paint('reload', 'Revision 3 — +1 game');
-  paint('syncing');                       // the debounced second cycle starts
-  paint('synced', 'Revision 3');          // ...and finds nothing to do
+  paint('syncing'); // the debounced second cycle starts
+  paint('synced', 'Revision 3'); // ...and finds nothing to do
 
-  assert.deepEqual(painted.map(p => p[0]), ['syncing', 'reload', 'reload', 'reload']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['syncing', 'reload', 'reload', 'reload'],
+  );
   // The tooltip keeps the delta that earned the reload, not the empty later one.
   assert.equal(painted[3][1], 'Revision 3 — +1 game');
 });
@@ -802,11 +872,14 @@ test('errors still show through a pending reload, and it survives them', () => {
   const paint = createIndicatorPainter((state, detail) => painted.push([state, detail]));
 
   paint('reload', 'Revision 3 — +1 game');
-  paint('offline', 'Network error');      // must be visible, not swallowed
+  paint('offline', 'Network error'); // must be visible, not swallowed
   paint('conflict', 'Could not settle');
-  paint('synced', 'Revision 3');          // back to quiet -> reload returns
+  paint('synced', 'Revision 3'); // back to quiet -> reload returns
 
-  assert.deepEqual(painted.map(p => p[0]), ['reload', 'offline', 'conflict', 'reload']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['reload', 'offline', 'conflict', 'reload'],
+  );
 });
 
 test('before any reload, every state paints exactly as given', () => {
@@ -816,10 +889,14 @@ test('before any reload, every state paints exactly as given', () => {
   for (const state of ['idle', 'syncing', 'synced', 'offline', 'conflict', 'unconfigured']) {
     paint(state, `d-${state}`);
   }
-  assert.deepEqual(painted.map(p => p[0]),
-    ['idle', 'syncing', 'synced', 'offline', 'conflict', 'unconfigured']);
-  assert.deepEqual(painted.map(p => p[1]),
-    ['d-idle', 'd-syncing', 'd-synced', 'd-offline', 'd-conflict', 'd-unconfigured']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['idle', 'syncing', 'synced', 'offline', 'conflict', 'unconfigured'],
+  );
+  assert.deepEqual(
+    painted.map((p) => p[1]),
+    ['d-idle', 'd-syncing', 'd-synced', 'd-offline', 'd-conflict', 'd-unconfigured'],
+  );
 });
 
 // --- the update offer is sticky too, and loses to a pending reload ---------
@@ -842,7 +919,10 @@ test('an update offer survives a quiet cycle the same way reload does', () => {
   paint('syncing');
   paint('synced', 'Revision 9');
 
-  assert.deepEqual(painted.map(p => p[0]), ['update', 'update', 'update']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['update', 'update', 'update'],
+  );
   assert.equal(painted[2][1], '1.10.0 is available');
 });
 
@@ -852,9 +932,12 @@ test('a pending reload wins over a pending update', () => {
 
   paint('reload', 'Revision 3 — +1 game');
   paint('update', '1.10.0 is available'); // arrives while reload is still pending
-  paint('synced', 'Revision 3');          // a later quiet cycle
+  paint('synced', 'Revision 3'); // a later quiet cycle
 
-  assert.deepEqual(painted.map(p => p[0]), ['reload', 'reload', 'reload']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['reload', 'reload', 'reload'],
+  );
   assert.equal(painted[2][1], 'Revision 3 — +1 game', 'the reload detail must survive, not the update one');
 });
 
@@ -866,7 +949,10 @@ test('an update that arrives BEFORE any reload still yields to one that follows'
   paint('syncing');
   paint('reload', 'Revision 4 — +2 lists'); // a real write happens later
 
-  assert.deepEqual(painted.map(p => p[0]), ['update', 'update', 'reload']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['update', 'update', 'reload'],
+  );
 });
 
 test('errors show through an update offer exactly as they do through reload', () => {
@@ -878,7 +964,10 @@ test('errors show through an update offer exactly as they do through reload', ()
   paint('conflict', 'Could not settle');
   paint('synced', 'Revision 3'); // back to quiet -> the update offer returns
 
-  assert.deepEqual(painted.map(p => p[0]), ['update', 'offline', 'conflict', 'update']);
+  assert.deepEqual(
+    painted.map((p) => p[0]),
+    ['update', 'offline', 'conflict', 'update'],
+  );
 });
 
 // --- reading the running version --------------------------------------------
@@ -963,9 +1052,12 @@ test('only one tab is showing at a time', async () => {
     await saveBackup([list('backup-1', 'Backup One')], 1000);
     const ui = await openPanel(storage);
     try {
-      for (const [tab, pane] of [['tab-sync', 'pane-sync'], ['tab-backups', 'pane-backups']]) {
+      for (const [tab, pane] of [
+        ['tab-sync', 'pane-sync'],
+        ['tab-backups', 'pane-backups'],
+      ]) {
         await ui.click(tab);
-        const visible = ['pane-sync', 'pane-backups'].filter(p => isVisible(ui.node(p)));
+        const visible = ['pane-sync', 'pane-backups'].filter((p) => isVisible(ui.node(p)));
         assert.deepEqual(visible, [pane], `${tab} should show only ${pane}`);
         assert.equal(ui.node(tab).getAttribute('aria-selected'), 'true');
       }
@@ -977,7 +1069,7 @@ test('only one tab is showing at a time', async () => {
   }
 });
 
-test('the restore flow still works with the panel\'s two tabs', async () => {
+test("the restore flow still works with the panel's two tabs", async () => {
   installFakeGM();
   const storage = fakeStorage();
   writeLists(storage, [list('current', 'Current')]);
@@ -992,9 +1084,11 @@ test('the restore flow still works with the panel\'s two tabs', async () => {
       find(row, 'restore-confirm').dispatch('click');
       await settle();
 
-      assert.deepEqual(readLists(storage).map(l => l.id), ['backup-1']);
-      assert.equal(/could not|failed/i.test(ui.node('message').textContent), false,
-        ui.node('message').textContent);
+      assert.deepEqual(
+        readLists(storage).map((l) => l.id),
+        ['backup-1'],
+      );
+      assert.equal(/could not|failed/i.test(ui.node('message').textContent), false, ui.node('message').textContent);
       // The lists that were replaced are themselves now a backup — the escape
       // hatch may not be a one-way door.
       const backups = await listBackups();
@@ -1018,8 +1112,7 @@ test('a failing settings or progress sync does not repaint a good lists sync as 
   paint('synced', 'Revision 12');
   // The shape main.mjs relies on: a rejection is absorbed and never reaches the
   // outer catch that paints 'offline'.
-  const settings = await Promise.reject(new Error('network'))
-    .catch(() => ({ status: 'offline', changed: false }));
+  const settings = await Promise.reject(new Error('network')).catch(() => ({ status: 'offline', changed: false }));
   await Promise.reject(new Error('network')).catch(() => {});
 
   assert.equal(settings.changed, false);
@@ -1034,8 +1127,13 @@ test('a failing settings or progress sync does not repaint a good lists sync as 
  */
 
 const ZERO_D = {
-  listsAdded: 0, listsRemoved: 0, gamesAdded: 0, gamesRemoved: 0, listsLinked: 0,
-  addedGames: [], removedGames: []
+  listsAdded: 0,
+  listsRemoved: 0,
+  gamesAdded: 0,
+  gamesRemoved: 0,
+  listsLinked: 0,
+  addedGames: [],
+  removedGames: [],
 };
 
 const collect = () => {
@@ -1047,7 +1145,10 @@ test('a quiet-but-changed cycle reports only the summary', async () => {
   const { logCycle } = await import('../src/logging/sync-log.mjs');
   const { trees, log } = collect();
   logCycle(log, { revision: 9, delta: ZERO_D, localDelta: ZERO_D });
-  assert.deepEqual(trees.map(t => t.title), ['Sync Completed']);
+  assert.deepEqual(
+    trees.map((t) => t.title),
+    ['Sync Completed'],
+  );
   assert.equal(trees[0].emoji, '🔄');
   assert.deepEqual(trees[0].items[0], ['Revision', 9]);
 });
@@ -1059,12 +1160,22 @@ test('added and removed games are named, one row each, with their list', async (
     revision: 10,
     delta: ZERO_D,
     localDelta: {
-      listsAdded: 0, listsRemoved: 0, gamesAdded: 2, gamesRemoved: 1, listsLinked: 0,
-      addedGames: [{ title: 'Bloodborne', list: 'Backlog' }, { title: 'Returnal', list: 'Backlog' }],
-      removedGames: [{ title: 'Road 96: Mile 0', list: 'Wishlist' }]
-    }
+      listsAdded: 0,
+      listsRemoved: 0,
+      gamesAdded: 2,
+      gamesRemoved: 1,
+      listsLinked: 0,
+      addedGames: [
+        { title: 'Bloodborne', list: 'Backlog' },
+        { title: 'Returnal', list: 'Backlog' },
+      ],
+      removedGames: [{ title: 'Road 96: Mile 0', list: 'Wishlist' }],
+    },
   });
-  assert.deepEqual(trees.map(t => t.title), ['Sync Completed', 'Games Added', 'Games Removed']);
+  assert.deepEqual(
+    trees.map((t) => t.title),
+    ['Sync Completed', 'Games Added', 'Games Removed'],
+  );
   const added = trees[1];
   assert.equal(added.emoji, '➕');
   assert.deepEqual(added.items[0], ['Count', 2]);
@@ -1079,14 +1190,19 @@ test('a big sync still tells the truth about scale when the names are capped', a
     revision: 11,
     delta: ZERO_D,
     localDelta: {
-      listsAdded: 1, listsRemoved: 0, gamesAdded: 200, gamesRemoved: 0, listsLinked: 0,
-      addedGames: [{ title: 'One', list: 'Backlog' }], removedGames: []
-    }
+      listsAdded: 1,
+      listsRemoved: 0,
+      gamesAdded: 200,
+      gamesRemoved: 0,
+      listsLinked: 0,
+      addedGames: [{ title: 'One', list: 'Backlog' }],
+      removedGames: [],
+    },
   });
-  const added = trees.find(t => t.title === 'Games Added');
+  const added = trees.find((t) => t.title === 'Games Added');
   assert.deepEqual(added.items[0], ['Count', 200], 'the count is exact even though one name is shown');
   assert.equal(added.items.length, 2);
-  assert.ok(trees.some(t => t.title === 'Lists Changed'));
+  assert.ok(trees.some((t) => t.title === 'Lists Changed'));
 });
 
 test('logCycle never throws on a malformed delta', async () => {
@@ -1106,13 +1222,15 @@ test('adding a game locally is logged even though the cycle wrote nothing locall
   const { deltaIsEmpty } = await import('../src/ui/chip-text.mjs');
   const { trees, log } = collect();
   const localDelta = {
-    ...ZERO_D, gamesAdded: 1, addedGames: [{ title: 'Bloodborne', list: 'Backlog' }]
+    ...ZERO_D,
+    gamesAdded: 1,
+    addedGames: [{ title: 'Bloodborne', list: 'Backlog' }],
   };
   assert.equal(deltaIsEmpty(localDelta), false, 'this must be enough to trigger a log');
 
   logCycle(log, { revision: 12, changed: false, delta: ZERO_D, localDelta });
 
-  const added = trees.find(t => t.title === 'Games Added');
+  const added = trees.find((t) => t.title === 'Games Added');
   assert.ok(added, 'your own add must be logged');
   assert.deepEqual(added.items[1], ['Game', 'Bloodborne (Backlog)']);
   const summary = Object.fromEntries(trees[0].items);
@@ -1127,11 +1245,14 @@ test('what arrived from another device is reported separately from what you did'
     revision: 13,
     changed: true,
     delta: { ...ZERO_D, gamesAdded: 1, addedGames: [{ title: 'Returnal', list: 'Backlog' }] },
-    localDelta: ZERO_D
+    localDelta: ZERO_D,
   });
-  assert.ok(trees.some(t => t.title === 'Received From Another Device'));
-  assert.equal(trees.some(t => t.title === 'Games Added'), false,
-    'an arrival is not something you did');
+  assert.ok(trees.some((t) => t.title === 'Received From Another Device'));
+  assert.equal(
+    trees.some((t) => t.title === 'Games Added'),
+    false,
+    'an arrival is not something you did',
+  );
 });
 
 test('a cycle is logged when YOU changed something, not only when something arrived', async () => {
@@ -1139,14 +1260,22 @@ test('a cycle is logged when YOU changed something, not only when something arri
   const localAdd = { ...ZERO_D, gamesAdded: 1, addedGames: [{ title: 'X', list: 'L' }] };
 
   // The bug: a pure local add pushes, writes nothing locally, changed === false.
-  assert.equal(shouldLogCycle({ status: 'synced', changed: false, localDelta: localAdd }), true,
-    'your own edit must be logged');
-  assert.equal(shouldLogCycle({ status: 'synced', changed: true, localDelta: ZERO_D }), true,
-    'so must an arrival');
-  assert.equal(shouldLogCycle({ status: 'synced', changed: false, localDelta: ZERO_D }), false,
-    'a quiet cycle must stay quiet — these fire on every load and focus');
-  assert.equal(shouldLogCycle({ status: 'conflict', changed: false, localDelta: localAdd }), false,
-    'a cycle that did not settle has nothing to report');
+  assert.equal(
+    shouldLogCycle({ status: 'synced', changed: false, localDelta: localAdd }),
+    true,
+    'your own edit must be logged',
+  );
+  assert.equal(shouldLogCycle({ status: 'synced', changed: true, localDelta: ZERO_D }), true, 'so must an arrival');
+  assert.equal(
+    shouldLogCycle({ status: 'synced', changed: false, localDelta: ZERO_D }),
+    false,
+    'a quiet cycle must stay quiet — these fire on every load and focus',
+  );
+  assert.equal(
+    shouldLogCycle({ status: 'conflict', changed: false, localDelta: localAdd }),
+    false,
+    'a cycle that did not settle has nothing to report',
+  );
   assert.equal(shouldLogCycle(null), false);
   assert.equal(shouldLogCycle({ status: 'synced' }), false, 'a missing localDelta is not a change');
 });

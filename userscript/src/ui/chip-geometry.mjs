@@ -77,19 +77,16 @@ export function clampAxis(value, size, view, margin = EDGE_MARGIN) {
  */
 export function clampToViewport(position, size, viewport, margin = EDGE_MARGIN) {
   return {
-    left: clampAxis(position?.left,
-      finiteOr(size?.width, FALLBACK_SIZE.width), viewport?.width, margin),
-    top: clampAxis(position?.top,
-      finiteOr(size?.height, FALLBACK_SIZE.height), viewport?.height, margin)
+    left: clampAxis(position?.left, finiteOr(size?.width, FALLBACK_SIZE.width), viewport?.width, margin),
+    top: clampAxis(position?.top, finiteOr(size?.height, FALLBACK_SIZE.height), viewport?.height, margin),
   };
 }
 
 /** A stored position is only usable if both numbers survived the round trip. */
 export function isUsablePosition(position) {
-  return position != null
-    && typeof position === 'object'
-    && Number.isFinite(position.left)
-    && Number.isFinite(position.top);
+  return (
+    position != null && typeof position === 'object' && Number.isFinite(position.left) && Number.isFinite(position.top)
+  );
 }
 
 // =============================================================================
@@ -130,7 +127,5 @@ export function sideFor(left, width, viewWidth) {
  */
 export function dockedLeft(side, width, viewWidth, inset = EDGE_INSET_PX) {
   const view = finiteOr(viewWidth, 0);
-  return side === 'right'
-    ? clampAxis(view, width, view, inset)
-    : clampAxis(-view, width, view, inset);
+  return side === 'right' ? clampAxis(view, width, view, inset) : clampAxis(-view, width, view, inset);
 }

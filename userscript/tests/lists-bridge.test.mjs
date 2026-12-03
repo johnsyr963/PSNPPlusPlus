@@ -7,15 +7,28 @@ import { readLists, writeLists, readSyncable, writeSyncable, watchLists } from '
 const fakeStorage = (initial = {}) => {
   const data = { ...initial };
   return {
-    getItem: key => (key in data ? data[key] : null),
-    setItem: (key, value) => { data[key] = String(value); },
-    removeItem: key => { delete data[key]; }
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => {
+      data[key] = String(value);
+    },
+    removeItem: (key) => {
+      delete data[key];
+    },
   };
 };
 
 const list = (id, over = {}) => ({
-  id, name: `List ${id}`, tags: [], removeStartedGames: false, removeGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games: [], ...over
+  id,
+  name: `List ${id}`,
+  tags: [],
+  removeStartedGames: false,
+  removeGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games: [],
+  ...over,
 });
 
 test('readLists returns an empty array when the key is absent', () => {
@@ -33,15 +46,24 @@ test('readLists returns an empty array when the value is not an array', () => {
 test('writeLists then readLists round-trips', () => {
   const storage = fakeStorage();
   writeLists(storage, [list('A')]);
-  assert.deepEqual(readLists(storage).map(l => l.id), ['A']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['A'],
+  );
 });
 
 test('readSyncable separates remote lists', () => {
   const storage = fakeStorage();
   writeLists(storage, [list('A'), list('B', { url: 'https://x/y.json' })]);
   const { syncable, remote } = readSyncable(storage);
-  assert.deepEqual(syncable.map(l => l.id), ['A']);
-  assert.deepEqual(remote.map(l => l.id), ['B']);
+  assert.deepEqual(
+    syncable.map((l) => l.id),
+    ['A'],
+  );
+  assert.deepEqual(
+    remote.map((l) => l.id),
+    ['B'],
+  );
 });
 
 test('writeSyncable preserves remote lists it was never given', () => {
@@ -49,9 +71,9 @@ test('writeSyncable preserves remote lists it was never given', () => {
   writeLists(storage, [list('A'), list('B', { url: 'https://x/y.json' })]);
   writeSyncable(storage, [list('A', { name: 'Renamed' })]);
   const after = readLists(storage);
-  assert.deepEqual(after.map(l => l.id).sort(), ['A', 'B']);
-  assert.equal(after.find(l => l.id === 'A').name, 'Renamed');
-  assert.equal(after.find(l => l.id === 'B').url, 'https://x/y.json');
+  assert.deepEqual(after.map((l) => l.id).sort(), ['A', 'B']);
+  assert.equal(after.find((l) => l.id === 'A').name, 'Renamed');
+  assert.equal(after.find((l) => l.id === 'B').url, 'https://x/y.json');
 });
 
 test('readLists filters out null entries', () => {
@@ -71,12 +93,15 @@ test('readLists keeps well-formed entries and filters bad ones', () => {
       { id: 'A', name: 'Good', games: [] },
       'string',
       { id: 'B', name: 'Also good', games: [] },
-      123
-    ])
+      123,
+    ]),
   });
   const result = readLists(storage);
   assert.equal(result.length, 2);
-  assert.deepEqual(result.map(l => l.id), ['A', 'B']);
+  assert.deepEqual(
+    result.map((l) => l.id),
+    ['A', 'B'],
+  );
 });
 
 test('readSyncable does not throw on [null]', () => {
@@ -92,15 +117,12 @@ test('writeSyncable drops remote lists in syncedLists', () => {
   writeLists(storage, [list('A'), list('R', { url: 'https://x/y.json' })]);
 
   // Try to write a remote list through writeSyncable (should be dropped with warning)
-  writeSyncable(storage, [
-    list('A', { name: 'Updated' }),
-    list('R', { url: 'https://x/y.json', name: 'Bad' })
-  ]);
+  writeSyncable(storage, [list('A', { name: 'Updated' }), list('R', { url: 'https://x/y.json', name: 'Bad' })]);
 
   const after = readLists(storage);
   // A is updated, R is untouched (dropped from syncedLists, kept from remote)
-  assert.equal(after.find(l => l.id === 'A').name, 'Updated');
-  assert.equal(after.find(l => l.id === 'R').url, 'https://x/y.json');
+  assert.equal(after.find((l) => l.id === 'A').name, 'Updated');
+  assert.equal(after.find((l) => l.id === 'R').url, 'https://x/y.json');
 });
 
 test('writeSyncable drops id collisions with remote lists', () => {
@@ -110,13 +132,13 @@ test('writeSyncable drops id collisions with remote lists', () => {
   // Try to write a list whose id collides with remote R (should be dropped with warning)
   writeSyncable(storage, [
     list('A', { name: 'Updated' }),
-    list('R', { name: 'Collision attempt' }) // id 'R' collides with remote
+    list('R', { name: 'Collision attempt' }), // id 'R' collides with remote
   ]);
 
   const after = readLists(storage);
   // A is updated, R collision is dropped, remote R is preserved
-  assert.equal(after.find(l => l.id === 'A').name, 'Updated');
-  assert.equal(after.find(l => l.id === 'R').url, 'https://x/y.json');
+  assert.equal(after.find((l) => l.id === 'A').name, 'Updated');
+  assert.equal(after.find((l) => l.id === 'R').url, 'https://x/y.json');
 });
 
 test('watchLists fires onChange when the lists key changes via setItem', () => {
@@ -124,7 +146,13 @@ test('watchLists fires onChange when the lists key changes via setItem', () => {
   let callCount = 0;
 
   const target = createFakeTarget();
-  const stop = watchLists(storage, () => { callCount += 1; }, { target, intervalMs: 100000 });
+  const stop = watchLists(
+    storage,
+    () => {
+      callCount += 1;
+    },
+    { target, intervalMs: 100000 },
+  );
 
   // Initial state is empty. Now change it via the patched setItem.
   const listA = JSON.stringify([list('A')]);
@@ -141,12 +169,18 @@ test('watchLists does not fire onChange for unrelated keys', () => {
   let unrelatedSetItemCalled = false;
 
   const target = createFakeTarget();
-  const stop = watchLists(storage, () => { callCount += 1; }, { target, intervalMs: 100000 });
+  const stop = watchLists(
+    storage,
+    () => {
+      callCount += 1;
+    },
+    { target, intervalMs: 100000 },
+  );
 
   // Wrap the original setItem to track if it was called for unrelated keys
   const originalSetItem = target.Storage.prototype.setItem;
   let setItemCalls = [];
-  target.Storage.prototype.setItem = function(key, value) {
+  target.Storage.prototype.setItem = function (key, value) {
     setItemCalls.push(key);
     originalSetItem.call(this, key, value);
   };
@@ -166,7 +200,13 @@ test('stop() removes the storage event listener', () => {
   let callCount = 0;
 
   const target = createFakeTarget();
-  const stop = watchLists(storage, () => { callCount += 1; }, { target, intervalMs: 100000 });
+  const stop = watchLists(
+    storage,
+    () => {
+      callCount += 1;
+    },
+    { target, intervalMs: 100000 },
+  );
 
   // First, set a value so storage has content
   const listA = JSON.stringify([list('A')]);
@@ -219,9 +259,13 @@ test('onChange exceptions do not propagate out of setItem', () => {
   const storage = fakeStorage();
 
   const target = createFakeTarget();
-  const stop = watchLists(storage, () => {
-    throw new Error('Callback error');
-  }, { target, intervalMs: 100000 });
+  const stop = watchLists(
+    storage,
+    () => {
+      throw new Error('Callback error');
+    },
+    { target, intervalMs: 100000 },
+  );
 
   // This should not throw, even though onChange throws
   const listA = JSON.stringify([list('A')]);
@@ -238,15 +282,19 @@ test('onChange that writes to storage does not recurse infinitely', () => {
   let callCount = 0;
 
   const target = createFakeTarget();
-  const stop = watchLists(storage, () => {
-    callCount += 1;
-    if (callCount < 100) {
-      // This would cause recursion without the reentrancy guard
-      const newLists = JSON.stringify([list(`call-${callCount}`)]);
-      storage.setItem(LISTS_KEY, newLists);
-      target._fireSetItem(LISTS_KEY, newLists);
-    }
-  }, { target, intervalMs: 100000 });
+  const stop = watchLists(
+    storage,
+    () => {
+      callCount += 1;
+      if (callCount < 100) {
+        // This would cause recursion without the reentrancy guard
+        const newLists = JSON.stringify([list(`call-${callCount}`)]);
+        storage.setItem(LISTS_KEY, newLists);
+        target._fireSetItem(LISTS_KEY, newLists);
+      }
+    },
+    { target, intervalMs: 100000 },
+  );
 
   const initialLists = JSON.stringify([list('A')]);
   storage.setItem(LISTS_KEY, initialLists);
@@ -266,14 +314,18 @@ test('non-idempotent onChange write-back does not cause spurious syncs on poll',
   const target = createFakeTarget();
 
   // onChange that writes back with a changing value (simulates Task 10's merge with updatedAt)
-  const stop = watchLists(storage, () => {
-    callCount += 1;
-    writeCounter++;
-    // Write back with an embedded counter — every write is different
-    const merged = JSON.stringify([list('A', { name: `merged-${writeCounter}` })]);
-    storage.setItem(LISTS_KEY, merged);
-    target._fireSetItem(LISTS_KEY, merged);
-  }, { target, intervalMs: 100000 }); // Large interval so it doesn't fire during test
+  const stop = watchLists(
+    storage,
+    () => {
+      callCount += 1;
+      writeCounter++;
+      // Write back with an embedded counter — every write is different
+      const merged = JSON.stringify([list('A', { name: `merged-${writeCounter}` })]);
+      storage.setItem(LISTS_KEY, merged);
+      target._fireSetItem(LISTS_KEY, merged);
+    },
+    { target, intervalMs: 100000 },
+  ); // Large interval so it doesn't fire during test
 
   // One genuine external edit
   const initialEdit = JSON.stringify([list('A', { name: 'external-edit' })]);
@@ -304,8 +356,8 @@ function createFakeTarget() {
     Storage: {
       prototype: {
         // Provide an original setItem that does nothing (will be patched by watchLists)
-        setItem() {}
-      }
+        setItem() {},
+      },
     },
     addEventListener(event, handler) {
       if (!listeners[event]) listeners[event] = [];
@@ -313,7 +365,7 @@ function createFakeTarget() {
     },
     removeEventListener(event, handler) {
       if (listeners[event]) {
-        listeners[event] = listeners[event].filter(h => h !== handler);
+        listeners[event] = listeners[event].filter((h) => h !== handler);
       }
     },
     _fireSetItem(key, value) {
@@ -322,9 +374,9 @@ function createFakeTarget() {
     },
     _fireStorageEvent(key) {
       if (listeners['storage']) {
-        listeners['storage'].forEach(h => h({ key }));
+        listeners['storage'].forEach((h) => h({ key }));
       }
-    }
+    },
   };
   return target;
 }

@@ -16,15 +16,15 @@ import { fileURLToPath } from 'node:url';
  */
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = rel => readFileSync(resolve(root, rel), 'utf8');
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8');
 
 const releaseScript = read('scripts/release.sh');
 const guardScript = read('sidecar/deploy/psnppp-guard.sh');
 const nginxConf = read('sidecar/deploy/nginx-psnppp.conf');
 
 const shellVar = (script, name) =>
-  script.match(new RegExp(`^${name}="?\\$\\{[A-Z_]+:-([^}"]+)\\}"?`, 'm'))?.[1]
-  ?? script.match(new RegExp(`^${name}="?([^"\\s#]+)"?`, 'm'))?.[1];
+  script.match(new RegExp(`^${name}="?\\$\\{[A-Z_]+:-([^}"]+)\\}"?`, 'm'))?.[1] ??
+  script.match(new RegExp(`^${name}="?([^"\\s#]+)"?`, 'm'))?.[1];
 
 const WEBROOT = shellVar(releaseScript, 'WEBROOT');
 const PRISTINE = shellVar(releaseScript, 'PRISTINE');
@@ -35,7 +35,7 @@ test('the release publishes outside any document root shared with another projec
   assert.equal(
     /^\/var\/www\/[^/]+\.[^/]+\/?$/.test(WEBROOT),
     false,
-    `WEBROOT is ${WEBROOT}, which looks like a site's own document root — give the artifacts a directory nothing else deploys over`
+    `WEBROOT is ${WEBROOT}, which looks like a site's own document root — give the artifacts a directory nothing else deploys over`,
   );
 });
 
@@ -45,7 +45,7 @@ test('release.sh, the guard, and the nginx snippet agree on the web root', () =>
   // passes because the OLD files are still sitting where nginx is looking.
   assert.equal(shellVar(guardScript, 'WEBROOT'), WEBROOT);
 
-  const roots = [...nginxConf.matchAll(/^\s*root\s+([^;]+);/gm)].map(m => m[1].trim());
+  const roots = [...nginxConf.matchAll(/^\s*root\s+([^;]+);/gm)].map((m) => m[1].trim());
   assert.equal(roots.length, 2, `expected two root directives in nginx-psnppp.conf, found ${roots.length}`);
   for (const r of roots) assert.equal(r, WEBROOT);
 });
@@ -76,13 +76,13 @@ test('the release verifies the live URLs the build advertises', () => {
   // change. If a future edit moves the files and "fixes" these to match, every
   // install already out there goes dark.
   const meta = read('dist/psnppp.meta.js');
-  const advertised = [...meta.matchAll(/@(?:download|update)URL\s+(\S+)/g)].map(m => m[1]);
+  const advertised = [...meta.matchAll(/@(?:download|update)URL\s+(\S+)/g)].map((m) => m[1]);
   assert.equal(advertised.length, 2, 'dist metadata no longer advertises both URLs');
   for (const url of advertised) {
     const path = new URL(url).pathname;
     assert.ok(
       releaseScript.includes(path),
-      `release.sh never verifies ${path} — the release could publish nothing and still pass`
+      `release.sh never verifies ${path} — the release could publish nothing and still pass`,
     );
   }
 });

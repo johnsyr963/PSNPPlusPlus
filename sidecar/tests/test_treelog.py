@@ -49,7 +49,7 @@ def test_overflow_keeps_the_head_and_tail_and_drops_the_middle() -> None:
     assert dropped == 60
     assert len(pending) == treelog.QUEUE_KEEP
     assert pending[: treelog.QUEUE_HEAD] == ["0", "1", "2", "3", "4"]  # what started it
-    assert pending[-1] == "79"                                         # where it got to
+    assert pending[-1] == "79"  # where it got to
 
 
 def test_circuit_opens_on_trip_and_closes_after_the_cooldown() -> None:
@@ -122,10 +122,15 @@ def test_the_webhook_body_disarms_mentions() -> None:
 
     class FakeResponse:
         status = 204
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
 
     import urllib.request as ur
+
     real = ur.urlopen
     try:
         ur.urlopen = lambda req, timeout=None: (sent.update(body=req.data), FakeResponse())[1]
@@ -133,6 +138,7 @@ def test_the_webhook_body_disarms_mentions() -> None:
     finally:
         ur.urlopen = real
     import json as _json
+
     assert _json.loads(sent["body"])["allowed_mentions"] == {"parse": []}
 
 
@@ -143,10 +149,15 @@ def test_the_request_identifies_itself() -> None:
 
     class FakeResponse:
         status = 204
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
 
     import urllib.request as ur
+
     real = ur.urlopen
     try:
         ur.urlopen = lambda req, timeout=None: (seen.update(req=req), FakeResponse())[1]
@@ -160,6 +171,7 @@ def test_the_request_identifies_itself() -> None:
 # ---------------------------------------------------------------------------
 # An overflowing queue must not throw away the errors
 # ---------------------------------------------------------------------------
+
 
 def test_a_fault_in_the_middle_survives_the_trim():
     """The bug this replaced: the middle was dropped wholesale.

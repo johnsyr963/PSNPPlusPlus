@@ -22,7 +22,7 @@ import { readFileSync } from 'node:fs';
 const SHEETS = [
   ['../src/ui/theme-css-chip.mjs', 'export const CHIP_CSS = `'],
   ['../src/ui/theme-css-panel.mjs', 'export const PANEL_CSS = `'],
-  ['../src/ui/theme-css-extras.mjs', 'export const EXTRAS_CSS = `']
+  ['../src/ui/theme-css-extras.mjs', 'export const EXTRAS_CSS = `'],
 ];
 
 test('the CSS literal is not closed early by a stray backtick', () => {
@@ -40,8 +40,8 @@ test('the CSS literal is not closed early by a stray backtick', () => {
     assert.equal(
       body.slice(close),
       '`;\n',
-      `a stray backtick closed the CSS literal in ${path} early — `
-        + 'CSS comments must not quote property names with backticks'
+      `a stray backtick closed the CSS literal in ${path} early — ` +
+        'CSS comments must not quote property names with backticks',
     );
   }
 });
@@ -55,4 +55,3 @@ test('the stylesheet exports as one non-trivial string covering every surface', 
     assert.ok(CSS.includes(marker), `${marker} rules must be present`);
   }
 });
-

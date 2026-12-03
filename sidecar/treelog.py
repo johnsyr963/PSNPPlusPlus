@@ -72,6 +72,7 @@ ERROR_EMOJIS = frozenset({"❌", "⚠️", "🚨", "💥"})
 # Rendering
 # =============================================================================
 
+
 def is_fault(tree: str) -> bool:
     """Does this rendered tree carry a fault glyph?
 
@@ -80,6 +81,7 @@ def is_fault(tree: str) -> bool:
     of metadata that could fall out of step with it.
     """
     return any(tree.startswith(emoji) for emoji in ERROR_EMOJIS)
+
 
 # Discord rejects the default urllib agent outright. Identify properly.
 USER_AGENT = "PSNPPP-TreeLog/1.0 (+https://github.com/trippixn963/PSNPPlusPlus)"
@@ -116,6 +118,7 @@ def render_tree(title: str, items: list[tuple[str, Any]], emoji: str = "📦") -
 # =============================================================================
 # Batching
 # =============================================================================
+
 
 def pack_batch(pending: list[str], max_chars: int = BATCH_CHARS) -> list[str]:
     """Take trees off the front of ``pending`` for ONE message.
@@ -185,14 +188,14 @@ def trim_queue(pending: list[str]) -> int:
 # Circuit Breaker
 # =============================================================================
 
+
 class Circuit:
     """Trips on a 429 and stays open for a cooldown.
 
     ``now`` is injected so this is pure and testable without sleeping.
     """
 
-    def __init__(self, cooldown_s: float = CIRCUIT_COOLDOWN_S,
-                 now: Callable[[], float] = time.monotonic) -> None:
+    def __init__(self, cooldown_s: float = CIRCUIT_COOLDOWN_S, now: Callable[[], float] = time.monotonic) -> None:
         self._cooldown = cooldown_s
         self._now = now
         self._opened_at: float | None = None
@@ -213,6 +216,7 @@ class Circuit:
 # =============================================================================
 # Logger
 # =============================================================================
+
 
 class TreeLogger:
     """Queues trees and drains them to the webhook on a background thread.
@@ -282,26 +286,31 @@ class TreeLogger:
                     paused = time.monotonic() - self._tripped_at
                     self._tripped_at = None
                     with self._lock:
-                        self._pending.insert(0, render_tree(
-                            "Log Circuit Reset",
-                            [
-                                ("Paused", f"{paused:.0f}s"),
-                                ("Cause", "HTTP 429 from the webhook"),
-                                ("Queued", len(self._pending)),
-                            ],
-                            "⚠️",
-                        ))
+                        self._pending.insert(
+                            0,
+                            render_tree(
+                                "Log Circuit Reset",
+                                [
+                                    ("Paused", f"{paused:.0f}s"),
+                                    ("Cause", "HTTP 429 from the webhook"),
+                                    ("Queued", len(self._pending)),
+                                ],
+                                "⚠️",
+                            ),
+                        )
                 with self._lock:
                     if not self._pending:
                         break
                     dropped, self._dropped = self._dropped, 0
                     batch = pack_batch(self._pending)
                 if dropped:
-                    batch.append(render_tree(
-                        "Log Queue Overflowed",
-                        [("Dropped", dropped), ("Reason", "correlated burst; middle discarded")],
-                        "⚠️",
-                    ))
+                    batch.append(
+                        render_tree(
+                            "Log Queue Overflowed",
+                            [("Dropped", dropped), ("Reason", "correlated burst; middle discarded")],
+                            "⚠️",
+                        )
+                    )
                 body = "```\n" + "\n\n".join(batch) + "\n```"
                 try:
                     status = self._post(self._webhook, body)
@@ -331,14 +340,17 @@ class TreeLogger:
 # Webhook
 # =============================================================================
 
+
 def _post_webhook(url: str, content: str) -> int:
     # allowed_mentions disarms every ping. Belt and braces with _flat above: if
     # anything ever does escape the code fence, it must not be able to notify a
     # server full of people.
-    data = json.dumps({
-        "content": content,
-        "allowed_mentions": {"parse": []},
-    }).encode("utf-8")
+    data = json.dumps(
+        {
+            "content": content,
+            "allowed_mentions": {"parse": []},
+        }
+    ).encode("utf-8")
     # A real User-Agent is REQUIRED, not decoration. Discord (via Cloudflare)
     # answers 403 to urllib's default "Python-urllib/3.x" — verified against the
     # live webhook, where curl got 204 and urllib got 403 with the same URL and

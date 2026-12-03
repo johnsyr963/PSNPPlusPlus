@@ -15,7 +15,6 @@
 import { splitRemote, isRemoteList } from '../sync/doc.mjs';
 import { LISTS_KEY } from '../constants/storage-keys.mjs';
 
-
 // =============================================================================
 // Reading And Writing
 // =============================================================================
@@ -30,7 +29,7 @@ export function readLists(storage) {
     // Filter to well-shaped entries only; protects downstream consumers
     // (doc.mjs's toDoc/fromDoc, splitRemote's isRemoteList, etc.) from
     // null/malformed entries that could cause exceptions.
-    return parsed.filter(l => l != null && typeof l === 'object');
+    return parsed.filter((l) => l != null && typeof l === 'object');
   } catch {
     // PSNP+ itself swallows parse failures here and starts from empty; do the
     // same rather than throwing inside a page we do not own.
@@ -51,13 +50,13 @@ export function readSyncable(storage) {
 /** Write back the synced lists, leaving remote (📡) lists exactly as they were. */
 export function writeSyncable(storage, syncedLists) {
   const { remote } = readSyncable(storage);
-  const remoteIds = new Set(remote.map(l => l.id));
+  const remoteIds = new Set(remote.map((l) => l.id));
 
   // Drop from syncedLists any entry that is itself remote or whose id collides
   // with a remote list. Prefer dropping over throwing — this is the write path
   // for the user's real data, and correct output with a warning beats an
   // exception mid-sync.
-  const cleaned = syncedLists.filter(l => {
+  const cleaned = syncedLists.filter((l) => {
     if (isRemoteList(l)) {
       console.warn('[psnppp] writeSyncable: dropping remote list in syncedLists:', l.id);
       return false;
@@ -124,7 +123,7 @@ export function watchLists(storage, onChange, { intervalMs = 2000, target = glob
   let patchedSetItem;
 
   if (originalSetItem) {
-    patchedSetItem = function(key, value) {
+    patchedSetItem = function (key, value) {
       originalSetItem.call(this, key, value);
       if (key === LISTS_KEY) {
         try {
@@ -138,7 +137,7 @@ export function watchLists(storage, onChange, { intervalMs = 2000, target = glob
     proto.setItem = patchedSetItem;
   }
 
-  const onStorageEvent = event => {
+  const onStorageEvent = (event) => {
     if (event.key === LISTS_KEY) {
       try {
         check();

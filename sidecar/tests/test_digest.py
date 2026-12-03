@@ -62,15 +62,36 @@ def test_counters_count_and_take_resets_them() -> None:
 def test_the_digest_rows_are_in_reading_order() -> None:
     title, items, emoji = digest.render_digest(
         "2026-09-05",
-        {"pushes": 12, "pulls": 40, "conflicts": 1, "faults": 2, "errors": 0, "rejected": 2,
-         "devices": 2, "new_devices": 1, "returning_devices": 1},
+        {
+            "pushes": 12,
+            "pulls": 40,
+            "conflicts": 1,
+            "faults": 2,
+            "errors": 0,
+            "rejected": 2,
+            "devices": 2,
+            "new_devices": 1,
+            "returning_devices": 1,
+        },
         {"revision": 1503, "history": 100, "db_bytes": 143_360},
         3 * 86_400 + 4 * 3600,
     )
     assert title == "Daily Digest" and emoji == "📊"
     assert [key for key, _ in items] == [
-        "Day", "Devices", "New Devices", "Returning Devices", "Pushes", "Pulls", "Conflicts",
-        "Faults", "Errors", "Keys Rejected", "Revision", "Revisions Held", "Database", "Uptime",
+        "Day",
+        "Devices",
+        "New Devices",
+        "Returning Devices",
+        "Pushes",
+        "Pulls",
+        "Conflicts",
+        "Faults",
+        "Errors",
+        "Keys Rejected",
+        "Revision",
+        "Revisions Held",
+        "Database",
+        "Uptime",
     ]
     assert dict(items)["Database"] == "140.0 KB"
     assert dict(items)["Uptime"] == "3d 4h"
@@ -80,8 +101,17 @@ def test_the_digest_rows_are_in_reading_order() -> None:
 def test_the_main_counts_show_the_change_against_yesterday() -> None:
     _, items, _ = digest.render_digest(
         "2026-09-05",
-        {"pushes": 12, "pulls": 40, "conflicts": 0, "faults": 1, "errors": 0, "rejected": 2,
-         "devices": 2, "new_devices": 0, "returning_devices": 2},
+        {
+            "pushes": 12,
+            "pulls": 40,
+            "conflicts": 0,
+            "faults": 1,
+            "errors": 0,
+            "rejected": 2,
+            "devices": 2,
+            "new_devices": 0,
+            "returning_devices": 2,
+        },
         {"revision": 1, "history": 1, "db_bytes": 0},
         0,
         before={"pushes": 9, "pulls": 40, "conflicts": 2, "faults": 0, "errors": 0, "devices": 1},
@@ -178,9 +208,7 @@ def test_fire_survives_a_store_that_cannot_be_read() -> None:
     def broken() -> dict:
         raise RuntimeError("locked")
 
-    daily = digest.DailyDigest(
-        log=lambda *args: trees.append(args), snapshot=broken, counters=digest.Counters()
-    )
+    daily = digest.DailyDigest(log=lambda *args: trees.append(args), snapshot=broken, counters=digest.Counters())
     daily.fire(datetime(2026, 9, 6, 0, 0, tzinfo=digest.DIGEST_ZONE))
     assert len(trees) == 1
     assert any(key == "Store" and "locked" in str(value) for key, value in trees[0][1])
@@ -195,6 +223,7 @@ def test_fire_never_raises_when_the_log_itself_does() -> None:
 
 
 # --- the day survives a restart ---------------------------------------------------
+
 
 def test_counts_are_saved_and_a_new_process_picks_the_day_back_up(tmp_path) -> None:
     path = str(tmp_path / "digest.json")
@@ -244,9 +273,7 @@ def test_a_day_missed_while_down_is_posted_on_start(tmp_path) -> None:
     old.bump("pushes")
     trees: list = []
     counters = digest.Counters(path=path, today=lambda: "2026-12-03")
-    daily = digest.DailyDigest(
-        log=lambda *args: trees.append(args), snapshot=dict, counters=counters, started_at=0.0
-    )
+    daily = digest.DailyDigest(log=lambda *args: trees.append(args), snapshot=dict, counters=counters, started_at=0.0)
     daily.catch_up()
     assert len(trees) == 1
     assert dict(trees[0][1])["Day"] == "2026-12-01" and dict(trees[0][1])["Pushes"] == "1"

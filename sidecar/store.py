@@ -89,6 +89,7 @@ _schema_ready_paths: set[str] = set()
 # Schema And Migration
 # =============================================================================
 
+
 def _db_path() -> Path:
     return Path(os.environ.get("PSNP_SYNC_DB", str(Path(__file__).parent / "state.db")))
 
@@ -115,9 +116,7 @@ def _migrate_legacy_state(conn: sqlite3.Connection) -> None:
     that is never read again is cheap insurance and drops in one statement
     whenever it is no longer wanted.
     """
-    present = conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'state'"
-    ).fetchone()
+    present = conn.execute("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'state'").fetchone()
     if present is None:
         return
 
@@ -234,6 +233,7 @@ def _connect() -> sqlite3.Connection:
 # Reading And Writing
 # =============================================================================
 
+
 def _empty_doc(document: str) -> dict[str, Any]:
     """A fresh copy of a document's empty state.
 
@@ -266,9 +266,7 @@ def _current_row(conn: sqlite3.Connection, document: str) -> tuple[int, int, str
     ).fetchone()
 
 
-def _commit_revision(
-    conn: sqlite3.Connection, document: str, revision: int, now: int, doc_text: str
-) -> None:
+def _commit_revision(conn: sqlite3.Connection, document: str, revision: int, now: int, doc_text: str) -> None:
     """Write the new current state, append it to history, and prune — in-place.
 
     Called only with the caller's `BEGIN IMMEDIATE` transaction already open, so
@@ -290,8 +288,7 @@ def _commit_revision(
         (document, revision, now, doc_text),
     )
     conn.execute(
-        "INSERT INTO document_history (doc_key, revision, updated_at, doc) "
-        "VALUES (?, ?, ?, ?)",
+        "INSERT INTO document_history (doc_key, revision, updated_at, doc) VALUES (?, ?, ?, ?)",
         (document, revision, now, doc_text),
     )
     conn.execute(

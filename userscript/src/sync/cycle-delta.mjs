@@ -15,7 +15,11 @@
 // =============================================================================
 
 const ZERO_DELTA = {
-  listsAdded: 0, listsRemoved: 0, gamesAdded: 0, gamesRemoved: 0, listsLinked: 0
+  listsAdded: 0,
+  listsRemoved: 0,
+  gamesAdded: 0,
+  gamesRemoved: 0,
+  listsLinked: 0,
 };
 
 /** How many game titles a single delta will name. See summarizeDelta. */
@@ -54,12 +58,11 @@ export const zeroDelta = () => ({ ...ZERO_DELTA, addedGames: [], removedGames: [
  * the id the server already had for it.
  */
 export function summarizeDelta(before, after, renames) {
-  const gameIds = list => new Set((list.games ?? []).map(g => String(g.id)));
-  const titlesById = list => new Map(
-    (list.games ?? []).map(g => [String(g.id), typeof g.title === 'string' ? g.title : ''])
-  );
-  const beforeById = new Map(before.map(l => [renames.get(String(l.id)) ?? String(l.id), l]));
-  const afterById = new Map(after.map(l => [String(l.id), l]));
+  const gameIds = (list) => new Set((list.games ?? []).map((g) => String(g.id)));
+  const titlesById = (list) =>
+    new Map((list.games ?? []).map((g) => [String(g.id), typeof g.title === 'string' ? g.title : '']));
+  const beforeById = new Map(before.map((l) => [renames.get(String(l.id)) ?? String(l.id), l]));
+  const afterById = new Map(after.map((l) => [String(l.id), l]));
 
   // The counts are the contract every caller already relies on; the named
   // arrays are additive and purely for the log. Built here rather than by a
@@ -79,7 +82,7 @@ export function summarizeDelta(before, after, renames) {
     if (bucket.length >= NAMED_GAME_LIMIT || !title) return;
     bucket.push({ title, list: listName });
   };
-  const nameOf = list => (typeof list.name === 'string' && list.name ? list.name : 'a list');
+  const nameOf = (list) => (typeof list.name === 'string' && list.name ? list.name : 'a list');
 
   for (const [listId, list] of afterById) {
     const previous = beforeById.get(listId);

@@ -10,7 +10,19 @@
  * Server:  discord.gg/syria
  */
 
-import { CHIP_FALLBACK_SIZE, TOKENS, TIERS, LOCKED_TIER, INDICATOR_ID, PANEL_ID, EDGE_INSET_PX, DOCK_SNAP_MS, Z_LAYER, PLATE_SHADOW, TYPE } from './theme-tokens.mjs';
+import {
+  CHIP_FALLBACK_SIZE,
+  TOKENS,
+  TIERS,
+  LOCKED_TIER,
+  INDICATOR_ID,
+  PANEL_ID,
+  EDGE_INSET_PX,
+  DOCK_SNAP_MS,
+  Z_LAYER,
+  PLATE_SHADOW,
+  TYPE,
+} from './theme-tokens.mjs';
 
 // =============================================================================
 // Tier Rules
@@ -19,15 +31,18 @@ import { CHIP_FALLBACK_SIZE, TOKENS, TIERS, LOCKED_TIER, INDICATOR_ID, PANEL_ID,
 const t = TOKENS;
 
 /** The metal rules, one pair per tier, generated so they cannot go missing. */
-const tierRules = Object.entries(TIERS).map(([tier, color]) => `
+const tierRules = Object.entries(TIERS)
+  .map(
+    ([tier, color]) => `
 #${INDICATOR_ID}.psnppp-tier-${tier} .psnppp-rail { background: ${color}; }
-#${INDICATOR_ID}.psnppp-tier-${tier} .psnppp-label { color: ${tier === LOCKED_TIER ? t.engrave : color}; }`
-).join('');
+#${INDICATOR_ID}.psnppp-tier-${tier} .psnppp-label { color: ${tier === LOCKED_TIER ? t.engrave : color}; }`,
+  )
+  .join('');
 
 /** Every tier except the settled one stops the chip receding. */
 const litTiers = Object.keys(TIERS)
-  .filter(tier => tier !== LOCKED_TIER)
-  .map(tier => `#${INDICATOR_ID}.psnppp-tier-${tier}`)
+  .filter((tier) => tier !== LOCKED_TIER)
+  .map((tier) => `#${INDICATOR_ID}.psnppp-tier-${tier}`)
   .join(',\n');
 
 // =============================================================================

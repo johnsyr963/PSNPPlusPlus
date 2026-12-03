@@ -24,7 +24,7 @@ function installFakeGM(initial = []) {
     },
     async deleteValue(key) {
       store.delete(key);
-    }
+    },
   };
   return store;
 }
@@ -41,14 +41,17 @@ function oldInstall({ endpoint = OLD_DEFAULT_ENDPOINT } = {}) {
     ['psnpsync.endpoint', endpoint],
     ['psnpsync.key', 'the-secret-key'],
     ['psnpsync.base', JSON.stringify(BASE_DOC)],
-    ['psnpsync.backups', [
-      { id: 'psnpsync.backup.3000', at: 3000, listCount: 3 },
-      { id: 'psnpsync.backup.2000', at: 2000, listCount: 2 },
-      { id: 'psnpsync.backup.1000', at: 1000, listCount: 1 }
-    ]],
+    [
+      'psnpsync.backups',
+      [
+        { id: 'psnpsync.backup.3000', at: 3000, listCount: 3 },
+        { id: 'psnpsync.backup.2000', at: 2000, listCount: 2 },
+        { id: 'psnpsync.backup.1000', at: 1000, listCount: 1 },
+      ],
+    ],
     ['psnpsync.backup.3000', JSON.stringify([{ id: 'c' }, { id: 'b' }, { id: 'a' }])],
     ['psnpsync.backup.2000', JSON.stringify([{ id: 'b' }, { id: 'a' }])],
-    ['psnpsync.backup.1000', JSON.stringify([{ id: 'a' }])]
+    ['psnpsync.backup.1000', JSON.stringify([{ id: 'a' }])],
   ];
 }
 
@@ -67,7 +70,7 @@ test('migration moves all four key families and deletes every old name', async (
 
     // Not one psnpsync.* name may survive — a leftover is a value the user can
     // no longer reach and a second run would have to reason about.
-    const leftovers = [...store.keys()].filter(k => k.startsWith('psnpsync.'));
+    const leftovers = [...store.keys()].filter((k) => k.startsWith('psnpsync.'));
     assert.deepEqual(leftovers, []);
   } finally {
     uninstallFakeGM();
@@ -81,13 +84,19 @@ test('the backup index is rewritten and every blob it names survives', async () 
 
     const index = await listBackups();
     assert.deepEqual(
-      index.map(entry => entry.id),
-      ['psnppp.backup.3000', 'psnppp.backup.2000', 'psnppp.backup.1000']
+      index.map((entry) => entry.id),
+      ['psnppp.backup.3000', 'psnppp.backup.2000', 'psnppp.backup.1000'],
     );
     // Order and the non-id fields must come through untouched: the restore menu
     // is rendered from `at` and `listCount`.
-    assert.deepEqual(index.map(entry => entry.at), [3000, 2000, 1000]);
-    assert.deepEqual(index.map(entry => entry.listCount), [3, 2, 1]);
+    assert.deepEqual(
+      index.map((entry) => entry.at),
+      [3000, 2000, 1000],
+    );
+    assert.deepEqual(
+      index.map((entry) => entry.listCount),
+      [3, 2, 1],
+    );
 
     // restoreBackup must still work on EVERY entry — an index whose blobs did
     // not come across is a restore menu that lists data it cannot produce.
@@ -140,7 +149,7 @@ test('an already-migrated install with new-name values is left alone', async () 
     ['psnppp.key', 'already-here'],
     ['psnppp.base', JSON.stringify(BASE_DOC)],
     ['psnppp.backups', [{ id: 'psnppp.backup.9000', at: 9000, listCount: 1 }]],
-    ['psnppp.backup.9000', JSON.stringify([{ id: 'z' }])]
+    ['psnppp.backup.9000', JSON.stringify([{ id: 'z' }])],
   ]);
   try {
     const before = new Map(store);
@@ -155,7 +164,7 @@ test('an already-migrated install with new-name values is left alone', async () 
 test('a new-name value wins over a stale old-name one, and the old name still goes', async () => {
   const store = installFakeGM([
     ['psnpsync.key', 'stale-old-key'],
-    ['psnppp.key', 'current-key']
+    ['psnppp.key', 'current-key'],
   ]);
   try {
     await migrateGmStorage();
@@ -249,18 +258,24 @@ test('a stale old default under the NEW name is rewritten even with nothing to m
 
 test('an index entry whose blob is already missing keeps its rewritten id', async () => {
   installFakeGM([
-    ['psnpsync.backups', [
-      { id: 'psnpsync.backup.2000', at: 2000, listCount: 1 },
-      { id: 'psnpsync.backup.1000', at: 1000, listCount: 1 }
-    ]],
-    ['psnpsync.backup.2000', JSON.stringify([{ id: 'a' }])]
+    [
+      'psnpsync.backups',
+      [
+        { id: 'psnpsync.backup.2000', at: 2000, listCount: 1 },
+        { id: 'psnpsync.backup.1000', at: 1000, listCount: 1 },
+      ],
+    ],
+    ['psnpsync.backup.2000', JSON.stringify([{ id: 'a' }])],
     // psnpsync.backup.1000 is dangling — it was already unrestorable.
   ]);
   try {
     const summary = await migrateGmStorage();
     assert.equal(summary.blobs, 1);
     const index = await listBackups();
-    assert.deepEqual(index.map(e => e.id), ['psnppp.backup.2000', 'psnppp.backup.1000']);
+    assert.deepEqual(
+      index.map((e) => e.id),
+      ['psnppp.backup.2000', 'psnppp.backup.1000'],
+    );
     await assert.doesNotReject(() => restoreBackup('psnppp.backup.2000'));
     // Unchanged behaviour for the entry that was already broken: it throws,
     // exactly as it did before the rename, rather than vanishing from the menu.
@@ -273,7 +288,7 @@ test('an index entry whose blob is already missing keeps its rewritten id', asyn
 test('a malformed backup index does not throw and does not lose the other keys', async () => {
   const store = installFakeGM([
     ['psnpsync.key', 'k'],
-    ['psnpsync.backups', 'not-an-array']
+    ['psnpsync.backups', 'not-an-array'],
   ]);
   try {
     const summary = await migrateGmStorage();
@@ -291,12 +306,15 @@ test('a malformed backup index does not throw and does not lose the other keys',
 test('an index entry with a foreign id is passed through untouched', async () => {
   installFakeGM([
     ['psnpsync.backups', [{ id: 'somebody.elses.backup.1', at: 1, listCount: 1 }]],
-    ['somebody.elses.backup.1', JSON.stringify([{ id: 'a' }])]
+    ['somebody.elses.backup.1', JSON.stringify([{ id: 'a' }])],
   ]);
   try {
     const summary = await migrateGmStorage();
     assert.equal(summary.blobs, 0);
-    assert.deepEqual((await listBackups()).map(e => e.id), ['somebody.elses.backup.1']);
+    assert.deepEqual(
+      (await listBackups()).map((e) => e.id),
+      ['somebody.elses.backup.1'],
+    );
     await assert.doesNotReject(() => restoreBackup('somebody.elses.backup.1'));
   } finally {
     uninstallFakeGM();
@@ -318,12 +336,22 @@ test('an index entry with a foreign id is passed through untouched', async () =>
 function installFakeBrowser(storage) {
   const el = () => {
     const node = {
-      id: '', className: '', title: '', textContent: '', style: { cssText: '' },
-      children: [], attrs: new Map(), addEventListener() {}
+      id: '',
+      className: '',
+      title: '',
+      textContent: '',
+      style: { cssText: '' },
+      children: [],
+      attrs: new Map(),
+      addEventListener() {},
     };
-    node.appendChild = child => { node.children.push(child); };
-    node.setAttribute = (name, value) => { node.attrs.set(name, String(value)); };
-    node.getAttribute = name => (node.attrs.has(name) ? node.attrs.get(name) : null);
+    node.appendChild = (child) => {
+      node.children.push(child);
+    };
+    node.setAttribute = (name, value) => {
+      node.attrs.set(name, String(value));
+    };
+    node.getAttribute = (name) => (node.attrs.has(name) ? node.attrs.get(name) : null);
     return node;
   };
   const attached = [];
@@ -334,10 +362,18 @@ function installFakeBrowser(storage) {
     // The widget's scoped stylesheet goes here. Without a head it would fall
     // back to body and turn up in `attached` alongside the chip, which is what
     // every assertion below is counting.
-    head: { appendChild: node => { styles.push(node); } },
-    body: { appendChild: node => { attached.push(node); } },
+    head: {
+      appendChild: (node) => {
+        styles.push(node);
+      },
+    },
+    body: {
+      appendChild: (node) => {
+        attached.push(node);
+      },
+    },
     createElement: el,
-    addEventListener() {}
+    addEventListener() {},
   };
   globalThis.window = {
     localStorage: storage,
@@ -345,7 +381,7 @@ function installFakeBrowser(storage) {
     prompt: () => null,
     confirm: () => false,
     alert() {},
-    location: { reload() {} }
+    location: { reload() {} },
   };
   const realSetInterval = globalThis.setInterval;
   const realSetTimeout = globalThis.setTimeout;
@@ -366,7 +402,7 @@ test('start() migrates GM storage before it reads any of it', async () => {
   const storage = {
     getItem: () => null,
     setItem() {},
-    removeItem() {}
+    removeItem() {},
   };
   const restore = installFakeBrowser(storage);
   try {
@@ -376,13 +412,16 @@ test('start() migrates GM storage before it reads any of it', async () => {
     // then regardless of what the network did.
     await start();
 
-    assert.deepEqual([...store.keys()].filter(k => k.startsWith('psnpsync.')), []);
+    assert.deepEqual(
+      [...store.keys()].filter((k) => k.startsWith('psnpsync.')),
+      [],
+    );
     assert.equal((await loadConfig()).key, 'the-secret-key');
     assert.equal((await loadConfig()).endpoint, DEFAULT_ENDPOINT);
     assert.deepEqual(await loadBase(), BASE_DOC);
     assert.deepEqual(
-      (await listBackups()).map(e => e.id),
-      ['psnppp.backup.3000', 'psnppp.backup.2000', 'psnppp.backup.1000']
+      (await listBackups()).map((e) => e.id),
+      ['psnppp.backup.3000', 'psnppp.backup.2000', 'psnppp.backup.1000'],
     );
     await assert.doesNotReject(() => restoreBackup('psnppp.backup.1000'));
 
@@ -399,7 +438,7 @@ test('start() migrates GM storage before it reads any of it', async () => {
     // By class, not by index: the chip carries a tier rail and the sheen
     // alongside its label now, and an index would silently start asserting on
     // whichever decoration happened to be first.
-    const label = chip.children.find(child => child.className === 'psnppp-label').textContent;
+    const label = chip.children.find((child) => child.className === 'psnppp-label').textContent;
     assert.equal(label, 'Offline', `chip should have settled on Offline, got "${label}"`);
     // The detail branch of the title only renders when setState was given the
     // error text, so this pins that the failure reached the chip rather than
@@ -425,7 +464,9 @@ test('start() still brings up the chip when the migration throws', async () => {
   let appended = 0;
   const storage = { getItem: () => null, setItem() {}, removeItem() {} };
   const restore = installFakeBrowser(storage);
-  globalThis.document.body.appendChild = () => { appended += 1; };
+  globalThis.document.body.appendChild = () => {
+    appended += 1;
+  };
   try {
     await assert.doesNotReject(() => start());
     assert.equal(appended, 1, 'the chip must still be attached');
@@ -434,7 +475,6 @@ test('start() still brings up the chip when the migration throws', async () => {
     uninstallFakeGM();
   }
 });
-
 
 test('a key from a removed feature is reaped, once', async () => {
   // Nothing else can ever collect it: GM.listValues is not granted, so an
@@ -456,7 +496,9 @@ test('reaping never takes down the startup it runs in', async () => {
   installFakeGM();
   try {
     await GM.setValue('psnppp.history', [{ at: 1 }]);
-    GM.deleteValue = async () => { throw new Error('storage exploded'); };
+    GM.deleteValue = async () => {
+      throw new Error('storage exploded');
+    };
     // Tidying is not the job. It must report and move on.
     await assert.doesNotReject(() => migrateGmStorage());
   } finally {

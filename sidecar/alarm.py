@@ -34,6 +34,7 @@ COOLDOWN_S = 3 * 3600.0
 # Alarm
 # =============================================================================
 
+
 class FailureAlarm:
     """Remembers the last hour of sync failures. ``now`` is injectable for tests."""
 

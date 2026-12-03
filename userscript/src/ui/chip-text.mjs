@@ -67,23 +67,24 @@ export function describeSyncResult(result) {
     return result.changed
       ? {
           state: 'reload',
-          detail: `Revision ${result.revision} — ${describeDelta(result.delta)} — ` +
-            'reload the page to see your updated lists'
+          detail:
+            `Revision ${result.revision} — ${describeDelta(result.delta)} — ` +
+            'reload the page to see your updated lists',
         }
       : { state: 'synced', detail: `Revision ${result.revision}` };
   }
   if (result.status === 'corrupt' && result.reason === 'missing') {
     return {
       state: 'halted',
-      detail: 'This device has no saved lists any more (cleared?) — nothing was synced. ' +
-        'Right-click, open Backups and restore the Server copy.'
+      detail:
+        'This device has no saved lists any more (cleared?) — nothing was synced. ' +
+        'Right-click, open Backups and restore the Server copy.',
     };
   }
   if (result.status === 'corrupt') {
     return {
       state: 'halted',
-      detail: 'Your PSNP+ list data looks unreadable — nothing was synced. ' +
-        'Right-click to restore a backup.'
+      detail: 'Your PSNP+ list data looks unreadable — nothing was synced. ' + 'Right-click to restore a backup.',
     };
   }
   return { state: 'conflict', detail: 'Could not settle — try again' };

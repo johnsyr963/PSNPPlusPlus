@@ -1,87 +1,72 @@
 {
-    "root": true,
-    "env": {
-        "browser": true,
-        "node": true,
-        "es2022": true
-    },
-    "extends": [
-        "eslint:recommended"
+  "root": true,
+  "env": {
+    "browser": true,
+    "node": true,
+    "es2022": true
+  },
+  "extends": ["eslint:recommended"],
+  "parserOptions": {
+    "ecmaVersion": "latest",
+    "sourceType": "module"
+  },
+  "globals": {
+    "GM": "readonly",
+    "GM_xmlhttpRequest": "readonly",
+    "GM_info": "readonly"
+  },
+  "rules": {
+    "no-unused-vars": [
+      "error",
+      {
+        "args": "none",
+        "varsIgnorePattern": "^_",
+        "ignoreRestSiblings": true,
+        "caughtErrors": "none"
+      }
     ],
-    "parserOptions": {
-        "ecmaVersion": "latest",
-        "sourceType": "module"
-    },
-    "globals": {
-        "GM": "readonly",
-        "GM_xmlhttpRequest": "readonly",
-        "GM_info": "readonly"
-    },
-    "rules": {
-        "no-unused-vars": [
-            "error",
-            {
-                "args": "none",
-                "varsIgnorePattern": "^_",
-                "ignoreRestSiblings": true,
-                "caughtErrors": "none"
-            }
-        ],
-        "curly": [
-            "error",
-            "multi-line"
-        ],
-        "eqeqeq": [
-            "error",
-            "smart"
-        ],
-        "quotes": [
-            "error",
-            "single",
-            {
-                "avoidEscape": true,
-                "allowTemplateLiterals": true
-            }
-        ],
-        "semi": [
-            "error",
-            "always"
-        ],
-        "comma-dangle": "off",
-        "eol-last": "error",
-        "no-trailing-spaces": "error",
-        "no-var": "error",
-        "prefer-const": "error",
-        "no-eval": "error",
-        "no-new-func": "error",
-        "no-throw-literal": "error",
-        "object-shorthand": "error",
-        "no-multiple-empty-lines": [
-            "error",
-            {
-                "max": 2
-            }
-        ],
-        "spaced-comment": [
-            "error",
-            "always",
-            {
-                "markers": [
-                    "/"
-                ]
-            }
-        ]
-    },
-    "overrides": [
-        {
-            "files": [
-                "userscript/tests/**/*.mjs"
-            ],
-            "rules": {
-                "no-unused-vars": "off",
-                "prefer-const": "off",
-                "no-new-func": "off"
-            }
-        }
+    "curly": ["error", "multi-line"],
+    "eqeqeq": ["error", "smart"],
+    "quotes": [
+      "error",
+      "single",
+      {
+        "avoidEscape": true,
+        "allowTemplateLiterals": true
+      }
+    ],
+    "semi": ["error", "always"],
+    "comma-dangle": "off",
+    "eol-last": "error",
+    "no-trailing-spaces": "error",
+    "no-var": "error",
+    "prefer-const": "error",
+    "no-eval": "error",
+    "no-new-func": "error",
+    "no-throw-literal": "error",
+    "object-shorthand": "error",
+    "no-multiple-empty-lines": [
+      "error",
+      {
+        "max": 2
+      }
+    ],
+    "spaced-comment": [
+      "error",
+      "always",
+      {
+        "markers": ["/"]
+      }
     ]
+  },
+  "overrides": [
+    {
+      "files": ["userscript/tests/**/*.mjs"],
+      "rules": {
+        "no-unused-vars": "off",
+        "prefer-const": "off",
+        "no-new-func": "off"
+      }
+    }
+  ]
 }

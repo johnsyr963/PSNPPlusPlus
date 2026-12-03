@@ -42,9 +42,7 @@ const version = JSON.parse(readFileSync(resolve(root, 'package.json'), 'utf8')).
 // The version lives in package.json and nowhere else. Tampermonkey only updates
 // on an increase, so a hardcoded @version silently pins every install to an old
 // build — which is why `npm run release` owns the bump.
-const banner = readFileSync(resolve(root, 'userscript/banner.txt'), 'utf8')
-  .replace('{{VERSION}}', version);
-
+const banner = readFileSync(resolve(root, 'userscript/banner.txt'), 'utf8').replace('{{VERSION}}', version);
 
 const innerPath = resolve(root, 'dist/.psnppp-inner.js');
 await build({
@@ -53,7 +51,7 @@ await build({
   bundle: true,
   format: 'iife',
   target: 'es2022',
-  legalComments: 'none'
+  legalComments: 'none',
   // NO `define`. main.mjs guards its auto-start with `typeof document !==
   // "undefined"` so it can be imported in Node; defining `document` here folds
   // that to a constant and the script silently never starts in the browser.

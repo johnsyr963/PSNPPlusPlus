@@ -23,7 +23,7 @@ import { SCRIPT_STATE_KEY } from '../constants/storage-keys.mjs';
 // Helpers
 // =============================================================================
 
-const clone = value => JSON.parse(JSON.stringify(value));
+const clone = (value) => JSON.parse(JSON.stringify(value));
 
 /**
  * Normalize a list name for comparison: trim whitespace and lowercase.
@@ -31,7 +31,10 @@ const clone = value => JSON.parse(JSON.stringify(value));
  * PSNP+ enforces non-empty list names in its UI ("This field cannot be empty."),
  * so we rely on that and do not validate empty names here.
  */
-const normalize = name => String(name ?? '').trim().toLowerCase();
+const normalize = (name) =>
+  String(name ?? '')
+    .trim()
+    .toLowerCase();
 
 function indexByName(doc) {
   const byName = new Map();
@@ -84,7 +87,7 @@ export function planAdoptions(localDoc, remoteDoc) {
 export function applyAdoptions(localDoc, adoptions) {
   if (adoptions.length === 0) return localDoc;
 
-  const rename = new Map(adoptions.map(a => [a.localId, a.remoteId]));
+  const rename = new Map(adoptions.map((a) => [a.localId, a.remoteId]));
 
   // Guard against collisions: a remoteId that already exists locally and is not
   // being renamed away is a sign of a stale adoption or a violation of the plan→apply contract.
@@ -149,7 +152,7 @@ export function repointActiveList(storage, adoptions) {
     const current = state[ACTIVE_LIST_FIELD];
     if (typeof current !== 'string' || current === '') return false;
 
-    const renamed = adoptions.find(a => a.localId === current);
+    const renamed = adoptions.find((a) => a.localId === current);
     if (renamed == null) return false;
 
     state[ACTIVE_LIST_FIELD] = renamed.remoteId;
@@ -198,11 +201,11 @@ export function reconcileActiveList(storage, idsBefore, idsAfter) {
 
     const current = state[ACTIVE_LIST_FIELD];
     if (typeof current !== 'string' || current === '') return null;
-    if (after.has(current)) return null;          // still valid, nothing to do
-    if (!before.has(current)) return null;        // already dangling; not ours
+    if (after.has(current)) return null; // still valid, nothing to do
+    if (!before.has(current)) return null; // already dangling; not ours
 
     const survivor = (idsAfter ?? [])[0] ?? null;
-    if (survivor == null) return null;            // no list to point at
+    if (survivor == null) return null; // no list to point at
 
     state[ACTIVE_LIST_FIELD] = survivor;
     storage.setItem(SCRIPT_STATE_KEY, JSON.stringify(state));

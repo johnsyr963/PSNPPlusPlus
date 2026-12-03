@@ -81,12 +81,12 @@ function stableStringify(value) {
     return JSON.stringify(value);
   }
   if (Array.isArray(value)) {
-    return '[' + value.map(v => (v === undefined ? 'null' : stableStringify(v))).join(',') + ']';
+    return '[' + value.map((v) => (v === undefined ? 'null' : stableStringify(v))).join(',') + ']';
   }
   const entries = Object.keys(value)
-    .filter(key => value[key] !== undefined)
+    .filter((key) => value[key] !== undefined)
     .sort()
-    .map(key => `"${key}":${stableStringify(value[key])}`);
+    .map((key) => `"${key}":${stableStringify(value[key])}`);
   return '{' + entries.join(',') + '}';
 }
 
@@ -153,7 +153,7 @@ function looksCorrupt(raw, syncable, remote) {
   }
   if (!Array.isArray(parsed)) return true;
   if (parsed.length !== syncable.length + remote.length) return true;
-  return syncable.some(l => l.id == null) || remote.some(l => l.id == null);
+  return syncable.some((l) => l.id == null) || remote.some((l) => l.id == null);
 }
 
 // =============================================================================
@@ -169,7 +169,7 @@ export async function runSyncCycle({
   saveBackup,
   confirmAdoptions,
   now = Date.now(),
-  maxAttempts = DEFAULT_MAX_ATTEMPTS
+  maxAttempts = DEFAULT_MAX_ATTEMPTS,
 }) {
   const base = (await loadBase()) ?? emptyDoc();
   let remote = await client.getState();
@@ -186,7 +186,7 @@ export async function runSyncCycle({
   const adoptions = planAdoptions(toDoc(readSyncable(storage).syncable), remote.doc);
   const adopt = adoptions.length > 0 && (await confirmAdoptions(adoptions));
   // The same plan the merge applies, in the shape the delta needs.
-  const renames = new Map(adopt ? adoptions.map(a => [String(a.localId), String(a.remoteId)]) : []);
+  const renames = new Map(adopt ? adoptions.map((a) => [String(a.localId), String(a.remoteId)]) : []);
 
   // Has THIS CYCLE, on any attempt, had a push accepted? Scoped to the cycle
   // rather than to the attempt on purpose. Once the server has taken a merge
@@ -241,7 +241,7 @@ export async function runSyncCycle({
     // perfectly healthy browser its data was unreadable with zero backups to
     // offer. Every base that should trip this guard has at least one live list
     // in it, so asking for one costs the Clear-button protection nothing.
-    if (snapshot.raw == null && Object.values(base.lists).some(n => n.deletedAt == null)) {
+    if (snapshot.raw == null && Object.values(base.lists).some((n) => n.deletedAt == null)) {
       // `reason` tells the user the way back (2026-12-03): gone lists come back
       // from the server copy, unreadable ones from a local backup.
       return { status: 'corrupt', reason: 'missing', revision: remote.revision, changed: false, delta: zeroDelta() };
@@ -254,7 +254,11 @@ export async function runSyncCycle({
     // and that a backup can be restored. Restoring is the user's call, not ours.
     if (snapshot.corrupt) {
       return {
-        status: 'corrupt', reason: 'unreadable', revision: remote.revision, changed: false, delta: zeroDelta()
+        status: 'corrupt',
+        reason: 'unreadable',
+        revision: remote.revision,
+        changed: false,
+        delta: zeroDelta(),
       };
     }
 
@@ -264,7 +268,7 @@ export async function runSyncCycle({
     // from the base fed into the merge so stampChanges's "in base, missing
     // from local" check never sees them and never mints a tombstone for a list
     // that is still alive on other devices.
-    const frozenIds = new Set(snapshot.remote.map(l => l.id));
+    const frozenIds = new Set(snapshot.remote.map((l) => l.id));
     const workingBase = dropLists(base, frozenIds);
 
     const rawLocalDoc = toDoc(snapshot.syncable);
@@ -445,11 +449,9 @@ export async function runSyncCycle({
       // place. A lossy write with today's slot already spent would leave that
       // content nowhere at all, so removals always snapshot.
       const removesLocalContent = delta.gamesRemoved > 0 || delta.listsRemoved > 0;
-      await saveBackup(
-        deletedLocally ? fromDoc(workingBase) : currentLists,
-        now,
-        { force: removesLocalContent || deletedLocally }
-      );
+      await saveBackup(deletedLocally ? fromDoc(workingBase) : currentLists, now, {
+        force: removesLocalContent || deletedLocally,
+      });
       // The backup is an await too, so re-check before the one and only write:
       // the backup has to precede the write, and the write has to be the last
       // thing after the last await.
@@ -457,7 +459,7 @@ export async function runSyncCycle({
         if (pushed && attempt < maxAttempts) continue;
         return { status: 'synced', revision: settledRevision, changed: false, delta: zeroDelta() };
       }
-      const idsBefore = currentLists.map(l => String(l.id));
+      const idsBefore = currentLists.map((l) => String(l.id));
       writeSyncable(storage, mergedLists);
 
       // AFTER the write, and only on the attempt that actually landed. An
@@ -472,7 +474,9 @@ export async function runSyncCycle({
       // mid-session with nothing said. Reported so the log can name it rather
       // than leaving it as "the buttons keep disappearing sometimes".
       activeListRepair = reconcileActiveList(
-        storage, idsBefore, mergedLists.map(l => String(l.id))
+        storage,
+        idsBefore,
+        mergedLists.map((l) => String(l.id)),
       );
     }
     // Frozen (📡) lists are deliberately kept OUT of base. `merged` carries

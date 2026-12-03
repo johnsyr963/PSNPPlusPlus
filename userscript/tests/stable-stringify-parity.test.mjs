@@ -42,7 +42,10 @@ function extractFunction(relativePath, name) {
     if (source[i] === '{') depth += 1;
     else if (source[i] === '}') {
       depth -= 1;
-      if (depth === 0) { end = i + 1; break; }
+      if (depth === 0) {
+        end = i + 1;
+        break;
+      }
     }
   }
   assert.notEqual(end, -1, `could not brace-match ${name} in ${relativePath}`);
@@ -56,37 +59,53 @@ const fromMerger = extractFunction('src/sync/merger.mjs', 'stableStringify');
 const fromCycle = extractFunction('src/sync/sync-cycle.mjs', 'stableStringify');
 
 const FIXTURES = [
-  null, undefined, 0, -0, 1.5, '', 'text', true, false,
-  {}, [],
+  null,
+  undefined,
+  0,
+  -0,
+  1.5,
+  '',
+  'text',
+  true,
+  false,
+  {},
+  [],
   { b: 1, a: 2 },
-  { a: 2, b: 1 },                                  // same content, other order
+  { a: 2, b: 1 }, // same content, other order
   { z: { y: 1, x: 2 }, a: [3, 2, 1] },
   { a: [3, 2, 1], z: { x: 2, y: 1 } },
   [1, [2, [3, {}]]],
-  { defined: 1, dropped: undefined },              // undefined key must vanish
+  { defined: 1, dropped: undefined }, // undefined key must vanish
   { dropped: undefined, defined: 1 },
-  [1, undefined, 3],                               // undefined element -> null
+  [1, undefined, 3], // undefined element -> null
   { nested: { deep: { deeper: [{ k: undefined, j: 1 }] } } },
   { 'quo"te': 'va\\lue', 'uni€': '\n\t' },
-  { 10: 'ten', 9: 'nine', a: 'letter' },           // numeric-ish keys
+  { 10: 'ten', 9: 'nine', a: 'letter' }, // numeric-ish keys
   // A realistic doc node, in two key orders.
   {
     meta: { updatedAt: 500, name: 'Wishlist', tags: [], removeGames: undefined },
     games: { g1: { id: 'g1', title: 'Game g1', updatedAt: 500 } },
-    gameOrder: ['g1'], orderUpdatedAt: 500, deletedGames: {}, deletedAt: null
+    gameOrder: ['g1'],
+    orderUpdatedAt: 500,
+    deletedGames: {},
+    deletedAt: null,
   },
   {
-    deletedAt: null, deletedGames: {}, orderUpdatedAt: 500, gameOrder: ['g1'],
+    deletedAt: null,
+    deletedGames: {},
+    orderUpdatedAt: 500,
+    gameOrder: ['g1'],
     games: { g1: { updatedAt: 500, title: 'Game g1', id: 'g1' } },
-    meta: { removeGames: undefined, tags: [], name: 'Wishlist', updatedAt: 500 }
-  }
+    meta: { removeGames: undefined, tags: [], name: 'Wishlist', updatedAt: 500 },
+  },
 ];
 
 test('both stableStringify copies produce identical output on every fixture', () => {
   for (const fixture of FIXTURES) {
     assert.equal(
-      fromCycle(fixture), fromMerger(fixture),
-      `divergence on ${JSON.stringify(fixture) ?? String(fixture)}`
+      fromCycle(fixture),
+      fromMerger(fixture),
+      `divergence on ${JSON.stringify(fixture) ?? String(fixture)}`,
     );
   }
 });
@@ -95,15 +114,21 @@ test('both copies are genuinely key-order insensitive (the property being relied
   // Guards against the parity test passing because BOTH copies regressed to
   // plain JSON.stringify together.
   const pairs = [
-    [{ a: 1, b: 2 }, { b: 2, a: 1 }],
+    [
+      { a: 1, b: 2 },
+      { b: 2, a: 1 },
+    ],
     [{ z: { y: 1, x: 2 } }, { z: { x: 2, y: 1 } }],
-    [FIXTURES[FIXTURES.length - 2], FIXTURES[FIXTURES.length - 1]]
+    [FIXTURES[FIXTURES.length - 2], FIXTURES[FIXTURES.length - 1]],
   ];
   for (const [left, right] of pairs) {
     assert.equal(fromMerger(left), fromMerger(right), 'merger copy is order sensitive');
     assert.equal(fromCycle(left), fromCycle(right), 'sync-cycle copy is order sensitive');
-    assert.notEqual(JSON.stringify(left), JSON.stringify(right),
-      'fixture must actually differ under plain JSON.stringify, or it proves nothing');
+    assert.notEqual(
+      JSON.stringify(left),
+      JSON.stringify(right),
+      'fixture must actually differ under plain JSON.stringify, or it proves nothing',
+    );
   }
 });
 

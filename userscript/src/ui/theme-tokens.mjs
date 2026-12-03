@@ -42,7 +42,7 @@ export const TOKENS = {
   // The same red as `fault`, in the form rgba() needs. Written out because a
   // hand-converted `rgba(186, 75, 71, …)` elsewhere in the sheet would keep the
   // old colour after `fault` changed, with nothing to catch it.
-  faultRgb: '186, 75, 71'
+  faultRgb: '186, 75, 71',
 };
 
 // =============================================================================
@@ -65,7 +65,7 @@ export const TIERS = {
   silver: TOKENS.silver,
   gold: TOKENS.gold,
   platinum: TOKENS.platinum,
-  fault: TOKENS.fault
+  fault: TOKENS.fault,
 };
 
 /** The settled tier: no metal, and the only one that lets the chip recede. */
@@ -119,5 +119,5 @@ export const PLATE_SHADOW = '0 1px 4px rgba(0, 0, 0, .45)';
 export const TYPE = {
   display: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
   data: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-  body: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif'
+  body: '-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif',
 };

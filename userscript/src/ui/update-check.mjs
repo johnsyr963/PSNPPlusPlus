@@ -82,11 +82,13 @@ export function parseVersion(metaText) {
  * whatever `parseVersion` handed back, including a value nobody validated.
  */
 export function isNewer(latest, current) {
-  const segments = value =>
-    String(value ?? '').split('.').map(part => {
-      const n = Number.parseInt(part, 10);
-      return Number.isFinite(n) ? n : 0;
-    });
+  const segments = (value) =>
+    String(value ?? '')
+      .split('.')
+      .map((part) => {
+        const n = Number.parseInt(part, 10);
+        return Number.isFinite(n) ? n : 0;
+      });
   const a = segments(latest);
   const b = segments(current);
   const length = Math.max(a.length, b.length);
@@ -116,7 +118,12 @@ export function isNewer(latest, current) {
  * to fail once.
  */
 export async function checkForUpdate({
-  currentVersion, metaUrl, request = gmRequest, now = Date.now(), loadState, saveState
+  currentVersion,
+  metaUrl,
+  request = gmRequest,
+  now = Date.now(),
+  loadState,
+  saveState,
 }) {
   let state = null;
   try {
@@ -175,7 +182,7 @@ export const UPDATE_INSTALL_URL = 'https://trippixn.com/psnppp.user.js';
 /** The saved update-check state, or null before the first check. */
 export const loadUpdateState = () => GM.getValue(UPDATE_STATE_KEY, null);
 /** Save the update-check state. */
-export const saveUpdateState = state => GM.setValue(UPDATE_STATE_KEY, state);
+export const saveUpdateState = (state) => GM.setValue(UPDATE_STATE_KEY, state);
 
 /**
  * The version Tampermonkey/Violentmonkey installed this copy as.

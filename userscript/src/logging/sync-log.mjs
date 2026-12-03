@@ -34,7 +34,7 @@ const STARTUP_LOG_INTERVAL_MS = 6 * 60 * 60 * 1000;
  * the exact number regardless, so a big first sync still tells the truth
  * about scale without reproducing the library.
  */
-const gameRows = named => (named ?? []).map(g => ['Game', `${g.title} (${g.list})`]);
+const gameRows = (named) => (named ?? []).map((g) => ['Game', `${g.title} (${g.list})`]);
 
 // =============================================================================
 // Cycle Logging
@@ -73,11 +73,15 @@ export function logCycle(log, result) {
   const local = result.localDelta ?? {};
   const received = result.delta ?? {};
 
-  log('Sync Completed', [
-    ['Revision', result.revision],
-    ['You changed', deltaIsEmpty(local) ? 'nothing' : describeDelta(local)],
-    ['Received', deltaIsEmpty(received) ? 'nothing' : describeDelta(received)]
-  ], '🔄');
+  log(
+    'Sync Completed',
+    [
+      ['Revision', result.revision],
+      ['You changed', deltaIsEmpty(local) ? 'nothing' : describeDelta(local)],
+      ['Received', deltaIsEmpty(received) ? 'nothing' : describeDelta(received)],
+    ],
+    '🔄',
+  );
 
   if (local.gamesAdded > 0) {
     log('Games Added', [['Count', local.gamesAdded], ...gameRows(local.addedGames)], '➕');
@@ -86,28 +90,40 @@ export function logCycle(log, result) {
     log('Games Removed', [['Count', local.gamesRemoved], ...gameRows(local.removedGames)], '➖');
   }
   if (local.listsAdded > 0 || local.listsRemoved > 0) {
-    log('Lists Changed', [
-      ['Added', local.listsAdded ?? 0],
-      ['Removed', local.listsRemoved ?? 0]
-    ], '📋');
+    log(
+      'Lists Changed',
+      [
+        ['Added', local.listsAdded ?? 0],
+        ['Removed', local.listsRemoved ?? 0],
+      ],
+      '📋',
+    );
   }
   if (result.activeListRepair) {
     // ⚠️ on purpose. Nothing is broken now — we fixed it — but this is the
     // mechanism behind "the add-to-list button keeps disappearing", and it is
     // worth seeing every time it happens rather than only when someone thinks
     // to look.
-    log('Active List Repaired', [
-      ['Reason', 'our write removed the list PSNP+ had bookmarked'],
-      ['Was', result.activeListRepair.from],
-      ['Now', result.activeListRepair.to]
-    ], '⚠️');
+    log(
+      'Active List Repaired',
+      [
+        ['Reason', 'our write removed the list PSNP+ had bookmarked'],
+        ['Was', result.activeListRepair.from],
+        ['Now', result.activeListRepair.to],
+      ],
+      '⚠️',
+    );
   }
   if (!deltaIsEmpty(received)) {
-    log('Received From Another Device', [
-      ['Summary', describeDelta(received)],
-      ...gameRows(received.addedGames),
-      ...gameRows(received.removedGames).map(([, v]) => ['Removed', v])
-    ], '📥');
+    log(
+      'Received From Another Device',
+      [
+        ['Summary', describeDelta(received)],
+        ...gameRows(received.addedGames),
+        ...gameRows(received.removedGames).map(([, v]) => ['Removed', v]),
+      ],
+      '📥',
+    );
   }
 }
 
@@ -129,7 +145,7 @@ export function restoreLogRows(id, restored) {
     ['Backup', id],
     ['Taken', taken],
     ['Lists', Array.isArray(restored) ? restored.length : 0],
-    ['Games', countGames(restored)]
+    ['Games', countGames(restored)],
   ];
 }
 
@@ -160,27 +176,42 @@ export function outcomeFault(result) {
  */
 export function logOutcome(log, result) {
   if (result?.status === 'conflict') {
-    log('Sync Conflicted', [
-      ['Revision', result.revision],
-      ['Attempts', DEFAULT_MAX_ATTEMPTS],
-      ['Reason', 'another device kept writing while this one merged']
-    ], '⚠️');
+    log(
+      'Sync Conflicted',
+      [
+        ['Revision', result.revision],
+        ['Attempts', DEFAULT_MAX_ATTEMPTS],
+        ['Reason', 'another device kept writing while this one merged'],
+      ],
+      '⚠️',
+    );
     return;
   }
   if (result?.status === 'corrupt' && result.reason === 'missing') {
-    log('Sync Halted (Lists Gone)', [
-      ['Revision', result.revision],
-      ['Reason', 'this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)'],
-      ['Next', 'right-click the chip, Backups, restore the Server copy']
-    ], '❌');
+    log(
+      'Sync Halted (Lists Gone)',
+      [
+        ['Revision', result.revision],
+        [
+          'Reason',
+          'this device has no saved lists, but it had lists at its last sync (PSNP+ Clear, or site data wiped)',
+        ],
+        ['Next', 'right-click the chip, Backups, restore the Server copy'],
+      ],
+      '❌',
+    );
     return;
   }
   if (result?.status === 'corrupt') {
-    log('Sync Halted (Unreadable Lists)', [
-      ['Revision', result.revision],
-      ['Reason', 'the saved lists did not parse'],
-      ['Next', 'right-click the chip and restore a backup']
-    ], '❌');
+    log(
+      'Sync Halted (Unreadable Lists)',
+      [
+        ['Revision', result.revision],
+        ['Reason', 'the saved lists did not parse'],
+        ['Next', 'right-click the chip and restore a backup'],
+      ],
+      '❌',
+    );
   }
 }
 
@@ -218,11 +249,15 @@ export function withBackupLog(save, log) {
   return async (lists, now, options = {}) => {
     const id = await save(lists, now, options);
     if (id != null) {
-      log('Backup Taken', [
-        ['Reason', options.force ? 'the merge removes something on this device' : 'first merge of the day'],
-        ['Lists', Array.isArray(lists) ? lists.length : 0],
-        ['Games', countGames(lists)]
-      ], '💾');
+      log(
+        'Backup Taken',
+        [
+          ['Reason', options.force ? 'the merge removes something on this device' : 'first merge of the day'],
+          ['Lists', Array.isArray(lists) ? lists.length : 0],
+          ['Games', countGames(lists)],
+        ],
+        '💾',
+      );
     }
     return id;
   };

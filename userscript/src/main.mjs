@@ -15,7 +15,13 @@
 import { createTreeLog } from './logging/treelog.mjs';
 import { currentDevice } from './logging/device.mjs';
 import {
-  withBackupLog, shouldLogStartup, shouldLogCycle, logCycle, logOutcome, outcomeFault, claimDailyLog
+  withBackupLog,
+  shouldLogStartup,
+  shouldLogCycle,
+  logCycle,
+  logOutcome,
+  outcomeFault,
+  claimDailyLog,
 } from './logging/sync-log.mjs';
 import { createSyncClient, gmRequest } from './sync/sync-client.mjs';
 import { loadConfig } from './storage/config.mjs';
@@ -26,14 +32,22 @@ import { migrateGmStorage } from './storage/migrate.mjs';
 import { installStorageGuard, describeStorageFailure } from './storage/storage-guard.mjs';
 import { runSyncCycle } from './sync/sync-cycle.mjs';
 import {
-  checkPsnpPlusCompat, describeIncompatibility, readPsnpPlusVersion, recordPsnpPlusVersion
+  checkPsnpPlusCompat,
+  describeIncompatibility,
+  readPsnpPlusVersion,
+  recordPsnpPlusVersion,
 } from './sync/compat.mjs';
 import { createIndicator } from './ui/indicator.mjs';
 import { describeFailure } from './ui/panel-text.mjs';
 import { describeSyncResult, createIndicatorPainter, decorateDetail } from './ui/chip-text.mjs';
 import { openSettings, confirmAdoptions, handleSyncNowClick } from './ui/settings.mjs';
 import {
-  checkForUpdate, currentScriptVersion, loadUpdateState, saveUpdateState, UPDATE_META_URL, UPDATE_INSTALL_URL
+  checkForUpdate,
+  currentScriptVersion,
+  loadUpdateState,
+  saveUpdateState,
+  UPDATE_META_URL,
+  UPDATE_INSTALL_URL,
 } from './ui/update-check.mjs';
 import { LAST_SYNC_KEY } from './constants/storage-keys.mjs';
 
@@ -76,17 +90,26 @@ export async function start() {
   const settings = () => openSettings({ chip: indicator });
 
   indicator = createIndicator({
-    onSyncNow: () => { void handleSyncNowClick({ loadConfig, openSettings: settings, sync }); },
-    onSettings: async () => { await settings(); void sync(); },
+    onSyncNow: () => {
+      void handleSyncNowClick({ loadConfig, openSettings: settings, sync });
+    },
+    onSettings: async () => {
+      await settings();
+      void sync();
+    },
     // Only ever reached from the `reload` state, i.e. after a cycle that
     // actually wrote to localStorage behind an already-drawn PSNP+ list view.
     // Never automatic — the user asks for it by clicking the chip that says so.
-    onReload: () => { window.location.reload(); },
+    onReload: () => {
+      window.location.reload();
+    },
     // A userscript cannot silently self-install — Tampermonkey requires the
     // user's own click on its install page. window.open, not
     // window.location.assign: this never navigates the psnprofiles.com tab
     // itself away, only opens a new one.
-    onUpdate: () => { window.open(UPDATE_INSTALL_URL, '_blank', 'noopener'); }
+    onUpdate: () => {
+      window.open(UPDATE_INSTALL_URL, '_blank', 'noopener');
+    },
   });
   document.body.appendChild(indicator.element);
 
@@ -94,7 +117,7 @@ export async function start() {
   // storage failure here must cost the user a remembered position, never the
   // status widget itself. restorePosition already swallows and reports its own
   // errors; the catch is belt and braces for the promise itself.
-  indicator.restorePosition().catch(error => {
+  indicator.restorePosition().catch((error) => {
     console.error('[psnppp] could not restore the chip position:', error);
   });
 
@@ -121,7 +144,7 @@ export async function start() {
   // copy, the page goes on showing the change, and the next cycle syncs the old
   // bytes under a settled chip: a green light over lost data.
   installStorageGuard(window.localStorage, {
-    onFailure: failure => {
+    onFailure: (failure) => {
       const message = describeStorageFailure(failure);
       console.error(`[psnppp] ${message}`, failure.error);
       // Its own try/catch: this runs inside someone else's throwing write, and
@@ -132,16 +155,20 @@ export async function start() {
         // the key, because a full quota fails every write that follows.
         if (lastFaultLogged !== `storage:${failure.key}`) {
           lastFaultLogged = `storage:${failure.key}`;
-          treeLog('Storage Write Failed', [
-            ['Key', failure.key],
-            ['Bytes', failure.bytes],
-            ['Error', message]
-          ], '❌');
+          treeLog(
+            'Storage Write Failed',
+            [
+              ['Key', failure.key],
+              ['Bytes', failure.bytes],
+              ['Error', message],
+            ],
+            '❌',
+          );
         }
       } catch (error) {
         console.error('[psnppp] could not report the storage failure:', error);
       }
-    }
+    },
   });
 
   let running = false;
@@ -188,11 +215,15 @@ export async function start() {
       // module, so a per-load flag would post this 100+ times a day and bury
       // the events worth reading under identical noise.
       if (await shouldLogStartup()) {
-        treeLog('Script Started', [
-          ['Version', currentScriptVersion() ?? 'unknown'],
-          ['PSNP+ Version', readPsnpPlusVersion(window.localStorage) ?? 'unknown'],
-          ['Endpoint', config.endpoint]
-        ], '🚀');
+        treeLog(
+          'Script Started',
+          [
+            ['Version', currentScriptVersion() ?? 'unknown'],
+            ['PSNP+ Version', readPsnpPlusVersion(window.localStorage) ?? 'unknown'],
+            ['Endpoint', config.endpoint],
+          ],
+          '🚀',
+        );
       }
       // Before anything is read for a merge, pushed, or written back: does
       // PSNP+ still save its lists in a shape this build understands? An
@@ -220,11 +251,15 @@ export async function start() {
         // for as long as the user browses. A CHANGING reason still reports.
         if (lastFaultLogged !== `halt:${compat.code}`) {
           lastFaultLogged = `halt:${compat.code}`;
-          treeLog('Sync Halted', [
-            ['Reason', compat.reason ?? compat.code ?? 'unknown'],
-            ['Code', compat.code ?? 'none'],
-            ['PSNP+ Version', compat.version ?? 'unknown']
-          ], '⚠️');
+          treeLog(
+            'Sync Halted',
+            [
+              ['Reason', compat.reason ?? compat.code ?? 'unknown'],
+              ['Code', compat.code ?? 'none'],
+              ['PSNP+ Version', compat.version ?? 'unknown'],
+            ],
+            '⚠️',
+          );
         }
         return;
       }
@@ -233,20 +268,24 @@ export async function start() {
       const client = createSyncClient({ ...config, request: gmRequest });
       const result = await runSyncCycle({
         storage: window.localStorage,
-        client, loadBase, saveBase, confirmAdoptions,
+        client,
+        loadBase,
+        saveBase,
+        confirmAdoptions,
         // Daily, not per-write. The two restore paths above still call
         // saveBackup directly and unconditionally: those snapshots exist so a
         // restore can itself be undone, which has nothing to do with how often
         // a routine backup is taken. Wrapped so each snapshot taken is logged.
         saveBackup: withBackupLog(saveDailyBackup, treeLog),
-        now: Date.now()
+        now: Date.now(),
       });
       const { state, detail } = describeSyncResult(result);
       paint(state, decorateDetail(detail, config.endpoint));
       if (result.status === 'synced') {
         // For the panel's stats row. A failed write only costs that row a stale time.
-        GM.setValue(LAST_SYNC_KEY, JSON.stringify({ at: Date.now(), revision: result.revision }))
-          .catch(error => console.error('[psnppp] could not note the sync time:', error));
+        GM.setValue(LAST_SYNC_KEY, JSON.stringify({ at: Date.now(), revision: result.revision })).catch((error) =>
+          console.error('[psnppp] could not note the sync time:', error),
+        );
       }
       // A clean cycle clears the latch, so the NEXT occurrence of the same
       // fault is reported rather than suppressed for the life of the page. A
@@ -283,7 +322,6 @@ export async function start() {
           console.error('[psnppp] could not post the sync log:', error);
         }
       }
-
     } catch (error) {
       // Network or server trouble must never block the page or lose local edits;
       // the next load or focus retries. String(), not error.message: a thrown
@@ -300,12 +338,18 @@ export async function start() {
         const reason = String(error && error.message ? error.message : error);
         if (lastFaultLogged !== `fail:${reason}`) {
           lastFaultLogged = `fail:${reason}`;
-          treeLog('Sync Failed', [
-            ['Error', reason],
-            ['Type', error && error.name ? error.name : typeof error]
-          ], '❌');
+          treeLog(
+            'Sync Failed',
+            [
+              ['Error', reason],
+              ['Type', error && error.name ? error.name : typeof error],
+            ],
+            '❌',
+          );
         }
-      } catch { /* the paint above already told the user */ }
+      } catch {
+        /* the paint above already told the user */
+      }
     } finally {
       running = false;
       if (pending) {
@@ -327,7 +371,9 @@ export async function start() {
 
   watchLists(window.localStorage, () => {
     clearTimeout(timer);
-    timer = setTimeout(() => { void sync(); }, CHANGE_DEBOUNCE_MS);
+    timer = setTimeout(() => {
+      void sync();
+    }, CHANGE_DEBOUNCE_MS);
   });
 
   window.addEventListener('visibilitychange', () => {
@@ -347,15 +393,21 @@ export async function start() {
     if (!currentVersion) return;
     try {
       const { available, latest } = await checkForUpdate({
-        currentVersion, metaUrl: UPDATE_META_URL,
-        loadState: loadUpdateState, saveState: saveUpdateState
+        currentVersion,
+        metaUrl: UPDATE_META_URL,
+        loadState: loadUpdateState,
+        saveState: saveUpdateState,
       });
       if (available) {
         paint('update', `Version ${latest} is available`);
-        treeLog('Update Available', [
-          ['Installed', currentScriptVersion() ?? 'unknown'],
-          ['Latest', latest]
-        ], '🆙');
+        treeLog(
+          'Update Available',
+          [
+            ['Installed', currentScriptVersion() ?? 'unknown'],
+            ['Latest', latest],
+          ],
+          '🆙',
+        );
       }
     } catch (error) {
       console.error('[psnppp] update check failed:', error);
@@ -366,7 +418,9 @@ export async function start() {
   // focus listener and the chip's own click all call sync() directly. The
   // check is throttled to once per 30 minutes internally anyway, but this
   // keeps it to at most once per page load instead of racing every trigger.
-  void sync().then(() => { void checkUpdateAndPaint(); });
+  void sync().then(() => {
+    void checkUpdateAndPaint();
+  });
 }
 
 // Auto-start only in a real browser. Guarded so this module can be imported
@@ -385,9 +439,11 @@ if (typeof document !== 'undefined') {
   // sync(), which cannot), but both call sites are fire-and-forget from an
   // event callback, so a `.catch()` is cheap insurance against an unhandled
   // rejection.
-  const onStartError = error => console.error('[psnppp] start() failed:', error);
+  const onStartError = (error) => console.error('[psnppp] start() failed:', error);
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => { start().catch(onStartError); });
+    document.addEventListener('DOMContentLoaded', () => {
+      start().catch(onStartError);
+    });
   } else {
     start().catch(onStartError);
   }

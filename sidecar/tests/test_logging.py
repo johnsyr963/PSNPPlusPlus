@@ -44,6 +44,7 @@ DOC = {"version": application.DOC_VERSION, "lists": {}}
 
 # --- rejected keys ---------------------------------------------------------------
 
+
 def test_a_wrong_key_is_logged_once_with_the_reason(client, recorder) -> None:
     assert client.get(f"{BASE}/state", headers={"X-Sync-Key": "nope"}).status_code == 401
     assert client.get(f"{BASE}/state", headers={"X-Sync-Key": "nope"}).status_code == 401
@@ -75,6 +76,7 @@ def test_the_health_check_is_not_an_auth_event(client, recorder) -> None:
 
 # --- restores and counts ---------------------------------------------------------
 
+
 def test_a_server_side_restore_is_logged(client, recorder) -> None:
     assert client.put(f"{BASE}/state", json={"baseRevision": 0, "doc": DOC}, headers=AUTH).status_code == 200
     assert client.put(f"{BASE}/state", json={"baseRevision": 1, "doc": DOC}, headers=AUTH).status_code == 200
@@ -100,6 +102,7 @@ def test_pushes_pulls_conflicts_and_log_lines_are_counted(client, recorder) -> N
 
 
 # --- startup -----------------------------------------------------------------------
+
 
 def test_serving_the_app_reports_the_store_once(db_path, recorder, monkeypatch) -> None:
     class NoDigest:
@@ -144,6 +147,7 @@ def test_the_store_snapshot_counts_what_is_held(client) -> None:
 
 # --- the log's own circuit -----------------------------------------------------
 
+
 def _wait_for(predicate, timeout_s: float = 8.0) -> None:
     deadline = time.monotonic() + timeout_s
     while not predicate():
@@ -176,12 +180,19 @@ def test_a_rate_limit_is_reported_when_the_circuit_closes_and_loses_nothing() ->
 
 # --- what the digest counts from the app ------------------------------------------
 
+
 def test_a_fault_tree_from_a_device_is_counted_and_marks_the_device_seen(client, recorder) -> None:
     before = application.COUNTERS.peek()
-    client.post(f"{BASE}/log", json={"title": "Sync Failed", "emoji": "❌",
-                                     "items": [["Device", "Chrome on macOS"], ["Reason", "x"]]}, headers=AUTH)
-    client.post(f"{BASE}/log", json={"title": "Game Added", "emoji": "➕",
-                                     "items": [["Device", "Chrome on macOS"]]}, headers=AUTH)
+    client.post(
+        f"{BASE}/log",
+        json={"title": "Sync Failed", "emoji": "❌", "items": [["Device", "Chrome on macOS"], ["Reason", "x"]]},
+        headers=AUTH,
+    )
+    client.post(
+        f"{BASE}/log",
+        json={"title": "Game Added", "emoji": "➕", "items": [["Device", "Chrome on macOS"]]},
+        headers=AUTH,
+    )
     after = application.COUNTERS.peek()
     assert after["faults"] - before["faults"] == 1, "only the fault glyph counts as a fault"
     assert after["devices"] - before["devices"] == 1, "one device, however many trees"

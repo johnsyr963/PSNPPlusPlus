@@ -59,11 +59,10 @@ import { isRemoteList } from './doc.mjs';
 // =============================================================================
 
 /** A value that can key a document and survive `String()` round trips. */
-const isIdentity = value => typeof value === 'string' || typeof value === 'number';
+const isIdentity = (value) => typeof value === 'string' || typeof value === 'number';
 
 /** A JSON object — not null, and not an array. */
-const isPlainObject = value =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
+const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 
 /** Read a key, tolerating a storage that is missing, hostile, or disabled. */
 function readRaw(storage, key) {
@@ -119,10 +118,10 @@ const REASONS = {
   'game-not-object': 'a game entry that is no longer a record',
   'game-id': 'a game with no usable id',
   'game-updated-at': 'a game carrying a new updatedAt field, which PSNP++ uses for its own bookkeeping',
-  'list-name': 'lists that no longer carry a name'
+  'list-name': 'lists that no longer carry a name',
 };
 
-const compatible = version => ({ ok: true, code: null, reason: null, version });
+const compatible = (version) => ({ ok: true, code: null, reason: null, version });
 const incompatible = (code, version) => ({ ok: false, code, reason: REASONS[code], version });
 
 /** This entry belongs to looksCorrupt, not to us. */
@@ -266,14 +265,14 @@ export function checkPsnpPlusCompat(storage) {
  * actually reported one.
  */
 export function describeIncompatibility(result) {
-  const version = typeof result?.version === 'string' && result.version !== ''
-    ? ` v${result.version}` : '';
-  const reason = typeof result?.reason === 'string' && result.reason !== ''
-    ? ` — ${result.reason}` : '';
-  return `PSNP+${version} has changed how it saves your lists${reason}. ` +
+  const version = typeof result?.version === 'string' && result.version !== '' ? ` v${result.version}` : '';
+  const reason = typeof result?.reason === 'string' && result.reason !== '' ? ` — ${result.reason}` : '';
+  return (
+    `PSNP+${version} has changed how it saves your lists${reason}. ` +
     'PSNP++ has paused syncing: nothing was uploaded and nothing on this device was ' +
     'changed, so your lists are untouched. Syncing resumes once PSNP++ understands ' +
-    'the new format.';
+    'the new format.'
+  );
 }
 
 // =============================================================================

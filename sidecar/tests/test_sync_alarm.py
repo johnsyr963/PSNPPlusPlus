@@ -51,8 +51,9 @@ def test_one_device_failing_again_and_again_raises_no_alarm(client, recorder) ->
 
 def test_a_routine_tree_is_not_a_failure(client, recorder) -> None:
     for device in ("laptop", "phone", "tablet"):
-        client.post(f"{BASE}/log", json={"title": "Game Added", "emoji": "➕", "items": [["Device", device]]},
-                    headers=AUTH)
+        client.post(
+            f"{BASE}/log", json={"title": "Game Added", "emoji": "➕", "items": [["Device", device]]}, headers=AUTH
+        )
     assert _alarms(recorder) == []
 
 

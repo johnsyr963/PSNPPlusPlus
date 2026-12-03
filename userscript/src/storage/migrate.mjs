@@ -35,8 +35,12 @@
 
 import { DEFAULT_ENDPOINT } from './config.mjs';
 import {
-  KEY_PREFIX as NEW_PREFIX, OLD_KEY_PREFIX as OLD_PREFIX, BACKUP_ID_PREFIX, BACKUP_INDEX_KEY, ENDPOINT_KEY,
-  RETIRED_HISTORY_KEY
+  KEY_PREFIX as NEW_PREFIX,
+  OLD_KEY_PREFIX as OLD_PREFIX,
+  BACKUP_ID_PREFIX,
+  BACKUP_INDEX_KEY,
+  ENDPOINT_KEY,
+  RETIRED_HISTORY_KEY,
 } from '../constants/storage-keys.mjs';
 
 // =============================================================================
@@ -53,7 +57,6 @@ import {
  * point the user at a server they deliberately moved away from.
  */
 export const OLD_DEFAULT_ENDPOINT = 'https://trippixn.com/api/psnp-sync';
-
 
 /**
  * Suffixes that move by a straight copy.
@@ -83,7 +86,7 @@ const NEW_ENDPOINT_KEY = ENDPOINT_KEY;
  * string. So `== null` cleanly separates absent from present without needing a
  * separate existence probe.
  */
-const read = async key => GM.getValue(key, null);
+const read = async (key) => GM.getValue(key, null);
 
 /** Copy old -> new unless new already holds something, then drop old. */
 async function moveKey(oldKey, newKey) {
@@ -198,14 +201,14 @@ const RETIRED_KEYS = [
   // The panel's Log tab, removed 2026-08-10. Sync activity goes to the Discord
   // webhook now (treelog.mjs), and keeping a second copy on the device was the
   // duplication this removed.
-  RETIRED_HISTORY_KEY
+  RETIRED_HISTORY_KEY,
 ];
 
 async function reapRetiredKeys() {
   let reaped = 0;
   for (const key of RETIRED_KEYS) {
     try {
-      if (await GM.getValue(key, null) == null) continue;
+      if ((await GM.getValue(key, null)) == null) continue;
       await GM.deleteValue(key);
       reaped += 1;
     } catch (error) {

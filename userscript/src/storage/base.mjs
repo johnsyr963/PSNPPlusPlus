@@ -34,11 +34,10 @@ export const loadBase = async () => {
     // A damaged base reads as empty, the new-device state: the merge rebuilds it from both sides.
     return emptyDoc();
   }
-  if (parsed == null || typeof parsed.lists !== 'object' || parsed.lists === null
-      || Array.isArray(parsed.lists)) {
+  if (parsed == null || typeof parsed.lists !== 'object' || parsed.lists === null || Array.isArray(parsed.lists)) {
     return emptyDoc();
   }
   return parsed;
 };
 /** Save the last synced document as the next merge base. */
-export const saveBase = async doc => GM.setValue(BASE_KEY, JSON.stringify(doc));
+export const saveBase = async (doc) => GM.setValue(BASE_KEY, JSON.stringify(doc));

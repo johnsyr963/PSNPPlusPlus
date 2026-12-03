@@ -92,7 +92,7 @@ export async function saveBackup(lists, now = Date.now(), { protect = null } = {
   // key is DELETED rather than set to undefined — real GM storage serialises to
   // JSON and drops undefined values, but the test fake holds objects by
   // reference, so `protected: undefined` is a difference the suite cannot see.
-  const next = [{ id, at: now, listCount: lists.length }, ...index].map(entry => {
+  const next = [{ id, at: now, listCount: lists.length }, ...index].map((entry) => {
     const { protected: _cleared, ...rest } = entry;
     return entry.id === protect ? { ...rest, protected: true } : rest;
   });
@@ -171,7 +171,10 @@ export function easternDay(at) {
   if (!Number.isFinite(at)) return null;
   try {
     easternDayFormat ??= new Intl.DateTimeFormat('en-CA', {
-      timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+      timeZone: 'America/New_York',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
     });
     return easternDayFormat.format(at);
   } catch (error) {

@@ -38,7 +38,7 @@ class FakeNode {
   }
 
   get textContent() {
-    return this._text + this.children.map(child => child.textContent).join('');
+    return this._text + this.children.map((child) => child.textContent).join('');
   }
 
   set textContent(value) {
@@ -47,8 +47,12 @@ class FakeNode {
     this.children = [];
   }
 
-  setAttribute(name, value) { this.attrs.set(name, String(value)); }
-  getAttribute(name) { return this.attrs.has(name) ? this.attrs.get(name) : null; }
+  setAttribute(name, value) {
+    this.attrs.set(name, String(value));
+  }
+  getAttribute(name) {
+    return this.attrs.has(name) ? this.attrs.get(name) : null;
+  }
 
   appendChild(child) {
     child.parent = this;
@@ -58,7 +62,7 @@ class FakeNode {
 
   remove() {
     if (!this.parent) return;
-    this.parent.children = this.parent.children.filter(node => node !== this);
+    this.parent.children = this.parent.children.filter((node) => node !== this);
     this.parent = null;
   }
 
@@ -76,7 +80,10 @@ class FakeNode {
   removeEventListener(type, handler) {
     const handlers = this.listeners.get(type);
     if (!handlers) return;
-    this.listeners.set(type, handlers.filter(fn => fn !== handler));
+    this.listeners.set(
+      type,
+      handlers.filter((fn) => fn !== handler),
+    );
   }
 
   /** Fire every handler registered for `type`. Returns how many ran. */
@@ -90,7 +97,7 @@ class FakeNode {
   contains(node) {
     if (node == null) return false;
     if (node === this) return true;
-    return this.children.some(child => child.contains(node));
+    return this.children.some((child) => child.contains(node));
   }
 
   getBoundingClientRect() {
@@ -127,7 +134,7 @@ export function findAll(root, name) {
 }
 
 /** True when the node is displayed — panel panes hide with both. */
-export const isVisible = node => Boolean(node) && node.hidden !== true && node.style.display !== 'none';
+export const isVisible = (node) => Boolean(node) && node.hidden !== true && node.style.display !== 'none';
 
 export function installFakeDocument() {
   const created = [];
@@ -151,7 +158,10 @@ export function installFakeDocument() {
     removeEventListener(type, handler) {
       const handlers = docListeners.get(type);
       if (!handlers) return;
-      docListeners.set(type, handlers.filter(fn => fn !== handler));
+      docListeners.set(
+        type,
+        handlers.filter((fn) => fn !== handler),
+      );
     },
     /** Fire every document handler of `type`, as a real click would. */
     dispatch(type, event = {}) {
@@ -174,7 +184,7 @@ export function installFakeDocument() {
     // and the node lands in the tree like any other.
     createElementNS(_namespace, tag) {
       return this.createElement(tag);
-    }
+    },
   };
 
   return {
@@ -182,9 +192,13 @@ export function installFakeDocument() {
     head,
     created,
     /** The chip, once it has been appended. */
-    get chip() { return body.children.find(node => node.id === 'psnppp-indicator') ?? null; },
+    get chip() {
+      return body.children.find((node) => node.id === 'psnppp-indicator') ?? null;
+    },
     /** The settings panel, once it has been appended. */
-    get panel() { return body.children.find(node => node.id === 'psnppp-panel') ?? null; }
+    get panel() {
+      return body.children.find((node) => node.id === 'psnppp-panel') ?? null;
+    },
   };
 }
 
@@ -224,10 +238,22 @@ export function installFakeWindow({ width = 1280, height = 800, localStorage = n
       const at = resizeHandlers.indexOf(handler);
       if (at !== -1) resizeHandlers.splice(at, 1);
     },
-    alert: message => { alerts.push(message); },
-    prompt: (message, initial) => { prompts.push({ message, initial }); return null; },
-    confirm: message => { confirms.push(message); return false; },
-    location: { reload: () => { reloaded = true; } }
+    alert: (message) => {
+      alerts.push(message);
+    },
+    prompt: (message, initial) => {
+      prompts.push({ message, initial });
+      return null;
+    },
+    confirm: (message) => {
+      confirms.push(message);
+      return false;
+    },
+    location: {
+      reload: () => {
+        reloaded = true;
+      },
+    },
   };
 
   return {
@@ -242,7 +268,7 @@ export function installFakeWindow({ width = 1280, height = 800, localStorage = n
       globalThis.window.innerWidth = nextWidth;
       globalThis.window.innerHeight = nextHeight;
       for (const handler of resizeHandlers) handler();
-    }
+    },
   };
 }
 
@@ -254,9 +280,15 @@ export function uninstallFakeWindow() {
 export function installFakeGM() {
   const store = new Map();
   globalThis.GM = {
-    async getValue(key, fallback) { return store.has(key) ? store.get(key) : fallback; },
-    async setValue(key, value) { store.set(key, value); },
-    async deleteValue(key) { store.delete(key); }
+    async getValue(key, fallback) {
+      return store.has(key) ? store.get(key) : fallback;
+    },
+    async setValue(key, value) {
+      store.set(key, value);
+    },
+    async deleteValue(key) {
+      store.delete(key);
+    },
   };
   return store;
 }
@@ -269,8 +301,12 @@ export function uninstallFakeGM() {
 export function fakeStorage(initial = {}) {
   const data = { ...initial };
   return {
-    getItem: key => (key in data ? data[key] : null),
-    setItem: (key, value) => { data[key] = String(value); },
-    removeItem: key => { delete data[key]; }
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => {
+      data[key] = String(value);
+    },
+    removeItem: (key) => {
+      delete data[key];
+    },
   };
 }

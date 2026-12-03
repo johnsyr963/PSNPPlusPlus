@@ -1,13 +1,34 @@
-<!doctype html><meta charset="utf-8">
-<style>html,body{margin:0;background:#0e1012;font-family:system-ui}
- /* The padding and background live on .col, not body: preview.mjs screenshots
+<!doctype html><meta charset="utf-8" />
+<style>
+  html,
+  body {
+    margin: 0;
+    background: #0e1012;
+    font-family: system-ui;
+  }
+  /* The padding and background live on .col, not body: preview.mjs screenshots
     THIS element so the shot is cropped to the content, and an element shot
     captures only the element's own box — padding here is what keeps the result
     from being flush against the chips on every side. inline-flex so it shrinks
     to fit rather than stretching to the viewport it is measured in. */
- .col{display:inline-flex;gap:36px;align-items:flex-start;background:#0e1012;padding:40px}
- .stack{display:flex;flex-direction:column;gap:12px;align-items:flex-start}</style>
-<div class="col"><div class="stack" id="chips"></div><div id="panelhost"></div></div>
+  .col {
+    display: inline-flex;
+    gap: 36px;
+    align-items: flex-start;
+    background: #0e1012;
+    padding: 40px;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: flex-start;
+  }
+</style>
+<div class="col">
+  <div class="stack" id="chips"></div>
+  <div id="panelhost"></div>
+</div>
 <script type="module">
   import { CSS, INDICATOR_ID } from '/userscript/src/theme.mjs';
   import { createIndicator } from '/userscript/src/indicator.mjs';
@@ -33,7 +54,9 @@
   // Read the real version rather than restating it. A hardcoded string here goes
   // stale on the next release and the preview then advertises a version that was
   // never shipped — which it did, sitting at 2.3.26 well past it.
-  const version = await fetch('/package.json').then(r => r.json()).then(p => p.version);
+  const version = await fetch('/package.json')
+    .then((r) => r.json())
+    .then((p) => p.version);
 
   // A full slate of MAX_BACKUPS, one per day, which is what the tab looks like
   // in steady use. Fewer would show an emptier panel than anyone actually has.
@@ -43,9 +66,9 @@
     backups: [
       { at: Date.now() - 2 * 60 * 60 * 1000, listCount: 3 },
       { at: Date.now() - DAY, listCount: 3 },
-      { at: Date.now() - 2 * DAY, listCount: 2 }
+      { at: Date.now() - 2 * DAY, listCount: 2 },
     ],
-    version
+    version,
   });
   const pel = panel.element ?? panel;
   // Open on the Backups tab, which is what this preview is for.

@@ -4,8 +4,17 @@ import { toDoc, emptyDoc } from '../src/sync/doc.mjs';
 import { stampChanges, mergeDoc, gcTombstones, TOMBSTONE_TTL_MS } from '../src/sync/merger.mjs';
 
 const list = (over = {}) => ({
-  id: 'L1', name: 'Wishlist', tags: [], removeStartedGames: false, removeGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games: [], ...over
+  id: 'L1',
+  name: 'Wishlist',
+  tags: [],
+  removeStartedGames: false,
+  removeGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games: [],
+  ...over,
 });
 const game = (id, over = {}) => ({ id, title: `Game ${id}`, platforms: { ps5: true }, tags: [], ...over });
 const stamp = (base, lists, now) => stampChanges(base, toDoc(lists), now);
@@ -134,9 +143,15 @@ test('a resurrected list keeps its own order through edits that do not touch ord
   const renamed = stamp(base, [list({ games: orderedGames, name: 'Renamed' })], 300);
   assert.deepEqual(mergeDoc(base, local, renamed, 400).lists.L1.gameOrder, ['9000', '30', '415']);
 
-  const tagged = stamp(base, [list({
-    games: [game('9000', { tags: ['done'] }), game('30'), game('415')]
-  })], 300);
+  const tagged = stamp(
+    base,
+    [
+      list({
+        games: [game('9000', { tags: ['done'] }), game('30'), game('415')],
+      }),
+    ],
+    300,
+  );
   assert.deepEqual(mergeDoc(base, local, tagged, 400).lists.L1.gameOrder, ['9000', '30', '415']);
 
   const noted = stamp(base, [list({ games: orderedGames, note: 'seen it' })], 300);

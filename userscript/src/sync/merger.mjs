@@ -21,7 +21,7 @@ export const TOMBSTONE_TTL_MS = 90 * 24 * 60 * 60 * 1000;
 // Helpers
 // =============================================================================
 
-const clone = value => JSON.parse(JSON.stringify(value));
+const clone = (value) => JSON.parse(JSON.stringify(value));
 
 /**
  * Serialize an object to JSON with keys sorted recursively.
@@ -47,12 +47,12 @@ function stableStringify(obj) {
   }
   if (Array.isArray(obj)) {
     // JSON.stringify renders a hole/undefined element as null; match it.
-    return '[' + obj.map(v => (v === undefined ? 'null' : stableStringify(v))).join(',') + ']';
+    return '[' + obj.map((v) => (v === undefined ? 'null' : stableStringify(v))).join(',') + ']';
   }
   const sorted = Object.keys(obj)
-    .filter(k => obj[k] !== undefined)
+    .filter((k) => obj[k] !== undefined)
     .sort()
-    .map(k => `"${k}":${stableStringify(obj[k])}`);
+    .map((k) => `"${k}":${stableStringify(obj[k])}`);
   return '{' + sorted.join(',') + '}';
 }
 
@@ -90,19 +90,14 @@ export function stampChanges(base, local, now) {
     const baseList = base.lists[listId];
     const node = clone(localList);
 
-    node.meta.updatedAt = sameRecord(localList.meta, baseList?.meta)
-      ? baseList.meta.updatedAt
-      : now;
+    node.meta.updatedAt = sameRecord(localList.meta, baseList?.meta) ? baseList.meta.updatedAt : now;
 
-    node.orderUpdatedAt = baseList != null && sameOrder(localList.gameOrder, baseList.gameOrder)
-      ? baseList.orderUpdatedAt
-      : now;
+    node.orderUpdatedAt =
+      baseList != null && sameOrder(localList.gameOrder, baseList.gameOrder) ? baseList.orderUpdatedAt : now;
 
     for (const [gameId, localGame] of Object.entries(localList.games)) {
       const baseGame = baseList?.games?.[gameId];
-      node.games[gameId].updatedAt = sameRecord(localGame, baseGame)
-        ? baseGame.updatedAt
-        : now;
+      node.games[gameId].updatedAt = sameRecord(localGame, baseGame) ? baseGame.updatedAt : now;
     }
 
     // Carry forward tombstones we already know about (excluding games that reappeared),
@@ -132,7 +127,7 @@ export function stampChanges(base, local, now) {
       gameOrder: [],
       orderUpdatedAt: baseList.orderUpdatedAt,
       deletedGames: clone(baseList.deletedGames ?? {}),
-      deletedAt: baseList.deletedAt ?? now
+      deletedAt: baseList.deletedAt ?? now,
     };
   }
 
@@ -193,8 +188,7 @@ function pickOrderSource(localNode, remoteNode) {
   const localTs = localNode.orderUpdatedAt ?? 0;
   const remoteTs = remoteNode.orderUpdatedAt ?? 0;
   if (localTs !== remoteTs) return localTs > remoteTs ? localNode : remoteNode;
-  return stableStringify(localNode.gameOrder) >= stableStringify(remoteNode.gameOrder)
-    ? localNode : remoteNode;
+  return stableStringify(localNode.gameOrder) >= stableStringify(remoteNode.gameOrder) ? localNode : remoteNode;
 }
 
 function mergeList(localNode, remoteNode) {
@@ -216,10 +210,12 @@ function mergeList(localNode, remoteNode) {
       // if the list is ever resurrected later.
       const deletingNode = localNode.deletedAt != null ? localNode : remoteNode;
       return {
-        meta, games: {}, gameOrder: [],
+        meta,
+        games: {},
+        gameOrder: [],
         orderUpdatedAt: deletingNode.orderUpdatedAt ?? 0,
         deletedGames: mergeTombstones(localNode.deletedGames, remoteNode.deletedGames),
-        deletedAt
+        deletedAt,
       };
     }
     // Otherwise the list is resurrected by the newer edits and falls through.
@@ -233,9 +229,7 @@ function mergeList(localNode, remoteNode) {
   for (const gameId of gameIds) {
     const localGame = localNode.games[gameId];
     const remoteGame = remoteNode.games[gameId];
-    const winner = localGame == null ? remoteGame
-      : remoteGame == null ? localGame
-      : pickNewer(localGame, remoteGame);
+    const winner = localGame == null ? remoteGame : remoteGame == null ? localGame : pickNewer(localGame, remoteGame);
 
     const tombstone = deletedGames[gameId];
     if (tombstone != null && tombstone > winner.updatedAt) continue;
@@ -245,17 +239,19 @@ function mergeList(localNode, remoteNode) {
   }
 
   const orderSource = pickOrderSource(localNode, remoteNode);
-  const gameOrder = orderSource.gameOrder.filter(id => games[id] != null);
+  const gameOrder = orderSource.gameOrder.filter((id) => games[id] != null);
   const seen = new Set(gameOrder);
   for (const gameId of Object.keys(games)) {
     if (!seen.has(gameId)) gameOrder.push(gameId);
   }
 
   return {
-    meta, games, gameOrder,
+    meta,
+    games,
+    gameOrder,
     orderUpdatedAt: Math.max(localNode.orderUpdatedAt ?? 0, remoteNode.orderUpdatedAt ?? 0),
     deletedGames,
-    deletedAt: null
+    deletedAt: null,
   };
 }
 

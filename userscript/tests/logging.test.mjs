@@ -2,7 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  countGames, restoreLogRows, outcomeFault, logOutcome, withBackupLog, claimDailyLog
+  countGames,
+  restoreLogRows,
+  outcomeFault,
+  logOutcome,
+  withBackupLog,
+  claimDailyLog,
 } from '../src/logging/sync-log.mjs';
 import { HALT_LOG_KEY } from '../src/constants/storage-keys.mjs';
 import { DEFAULT_MAX_ATTEMPTS } from '../src/sync/sync-cycle.mjs';
@@ -21,7 +26,7 @@ const capture = () => {
 const lists = [
   { id: 'a', name: 'Backlog', games: [{ id: 1 }, { id: 2 }] },
   { id: 'b', name: 'Wishlist', games: [{ id: 3 }] },
-  { id: 'c', name: 'Empty' }
+  { id: 'c', name: 'Empty' },
 ];
 
 // --- counting ------------------------------------------------------------------
@@ -88,7 +93,9 @@ const fakeValues = () => {
   return {
     store,
     getValue: async (key, fallback) => (store.has(key) ? store.get(key) : fallback),
-    setValue: async (key, value) => { store.set(key, value); }
+    setValue: async (key, value) => {
+      store.set(key, value);
+    },
   };
 };
 
@@ -111,8 +118,12 @@ test('the next day, or a different cause, logs again', async () => {
 
 test('storage that cannot be read still lets the halt through rather than hiding it', async () => {
   const gm = {
-    getValue: async () => { throw new Error('GM broke'); },
-    setValue: async () => { throw new Error('GM broke'); }
+    getValue: async () => {
+      throw new Error('GM broke');
+    },
+    setValue: async () => {
+      throw new Error('GM broke');
+    },
   };
   assert.equal(await claimDailyLog('corrupt:missing', Date.now(), gm), true);
 });
@@ -135,7 +146,7 @@ test('a backup that was written is logged with its reason, lists and games', asy
   assert.deepEqual(trees[0].items, [
     ['Reason', 'the merge removes something on this device'],
     ['Lists', 3],
-    ['Games', 3]
+    ['Games', 3],
   ]);
 });
 
@@ -154,7 +165,13 @@ test('a skipped daily backup is not a backup and gets no line', async () => {
 
 test('the wrapper hands the writer its arguments unchanged and returns what it returned', async () => {
   const seen = [];
-  const save = withBackupLog(async (...args) => { seen.push(args); return 'id'; }, () => {});
+  const save = withBackupLog(
+    async (...args) => {
+      seen.push(args);
+      return 'id';
+    },
+    () => {},
+  );
   await save(lists, 99, { force: true });
   assert.deepEqual(seen[0], [lists, 99, { force: true }]);
 });
@@ -167,7 +184,7 @@ test('a restore names the snapshot, when it was taken and what it held', () => {
     ['Backup', 'psnppp.backup.1700000000000'],
     ['Taken', '2023-11-14T22:13:20.000Z'],
     ['Lists', 3],
-    ['Games', 3]
+    ['Games', 3],
   ]);
 });
 
@@ -177,7 +194,7 @@ test('an id without a timestamp reads as unknown rather than an invalid date', (
   assert.deepEqual(rows[2], ['Lists', 0]);
 });
 
-test('the stats row reads the last sync and counts this device\'s lists and games', async () => {
+test("the stats row reads the last sync and counts this device's lists and games", async () => {
   const { loadStats } = await import('../src/ui/settings.mjs');
   const { LAST_SYNC_KEY } = await import('../src/constants/storage-keys.mjs');
   const { fakeStorage } = await import('./fake-dom.mjs');
@@ -192,6 +209,8 @@ test('the stats row reads the last sync and counts this device\'s lists and game
 test('stats that cannot be read are dashes, never a failure', async () => {
   const { loadStats } = await import('../src/ui/settings.mjs');
   const { fakeStorage } = await import('./fake-dom.mjs');
-  const stats = await loadStats(fakeStorage(), async () => { throw new Error('GM broke'); });
+  const stats = await loadStats(fakeStorage(), async () => {
+    throw new Error('GM broke');
+  });
   assert.deepEqual(stats, { syncedAt: null, revision: null, lists: 0, games: 0 });
 });

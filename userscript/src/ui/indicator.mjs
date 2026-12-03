@@ -18,8 +18,17 @@ import { POSITION_KEY } from '../constants/storage-keys.mjs';
 import { installStyles, INDICATOR_ID, DOCK_SNAP_MS } from './theme.mjs';
 import { STATES, CLICK_HINT } from './chip-states.mjs';
 import {
-  EDGE_MARGIN, DRAG_THRESHOLD_PX, RESIZE_SETTLE_MS, FALLBACK_SIZE, finiteOr, clampAxis, clampToViewport,
-  isUsablePosition, isDockSide, sideFor, dockedLeft
+  EDGE_MARGIN,
+  DRAG_THRESHOLD_PX,
+  RESIZE_SETTLE_MS,
+  FALLBACK_SIZE,
+  finiteOr,
+  clampAxis,
+  clampToViewport,
+  isUsablePosition,
+  isDockSide,
+  sideFor,
+  dockedLeft,
 } from './chip-geometry.mjs';
 
 // =============================================================================
@@ -39,7 +48,7 @@ const readPosition = async () => {
   return stored;
 };
 
-const writePosition = async position => GM.setValue(POSITION_KEY, position);
+const writePosition = async (position) => GM.setValue(POSITION_KEY, position);
 
 // =============================================================================
 // Indicator
@@ -55,10 +64,13 @@ const writePosition = async position => GM.setValue(POSITION_KEY, position);
  * must never travel with the synced data.
  */
 export function createIndicator({
-  onSyncNow, onSettings, onReload, onUpdate,
+  onSyncNow,
+  onSettings,
+  onReload,
+  onUpdate,
   loadPosition = readPosition,
   savePosition = writePosition,
-  onPositionError = error => console.error('[psnppp] chip position:', error)
+  onPositionError = (error) => console.error('[psnppp] chip position:', error),
 } = {}) {
   installStyles(document);
 
@@ -121,25 +133,24 @@ export function createIndicator({
       `psnppp-tier-${current.tier}`,
       popping ? 'psnppp-pop' : '',
       panelOpen ? 'psnppp-open' : '',
-      snapping ? 'psnppp-dock-snap' : ''
-    ].filter(Boolean).join(' ');
-
+      snapping ? 'psnppp-dock-snap' : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
   };
 
   const viewport = () => ({
     width: globalThis.window?.innerWidth ?? 0,
-    height: globalThis.window?.innerHeight ?? 0
+    height: globalThis.window?.innerHeight ?? 0,
   });
 
-    const rectOf = () => (typeof element.getBoundingClientRect === 'function'
-    ? element.getBoundingClientRect()
-    : null);
+  const rectOf = () => (typeof element.getBoundingClientRect === 'function' ? element.getBoundingClientRect() : null);
 
   const measure = () => {
     const rect = rectOf();
     return {
       width: rect?.width || element.offsetWidth || FALLBACK_SIZE.width,
-      height: rect?.height || element.offsetHeight || FALLBACK_SIZE.height
+      height: rect?.height || element.offsetHeight || FALLBACK_SIZE.height,
     };
   };
 
@@ -161,8 +172,7 @@ export function createIndicator({
     element.style.bottom = 'auto';
   }
 
-  const place = (candidate, size = measure()) =>
-    apply(clampToViewport(candidate, size, viewport()));
+  const place = (candidate, size = measure()) => apply(clampToViewport(candidate, size, viewport()));
 
   /**
    * Pin the chip flush against `side`, `top` pixels down, clamped onto screen.
@@ -177,7 +187,7 @@ export function createIndicator({
     const view = viewport();
     apply({
       left: dockedLeft(dockSide, finiteOr(size?.width, FALLBACK_SIZE.width), view.width),
-      top: clampAxis(top, finiteOr(size?.height, FALLBACK_SIZE.height), view.height, EDGE_MARGIN)
+      top: clampAxis(top, finiteOr(size?.height, FALLBACK_SIZE.height), view.height, EDGE_MARGIN),
     });
     return position;
   }
@@ -276,7 +286,7 @@ export function createIndicator({
   let suppressClick = false;
 
   /** DRAG_THRESHOLD_PX below is what separates a click from a drag. */
-  const onPointerDown = event => {
+  const onPointerDown = (event) => {
     // Left button / touch / pen only. `button` is undefined on synthetic events
     // in the tests, which is treated as the primary button.
     if ((event.button ?? 0) !== 0) return;
@@ -287,8 +297,7 @@ export function createIndicator({
     // Never placed by hand: derive the current corner from the live rect so the
     // first drag does not teleport the chip to the top-left.
     const rect = rectOf();
-    const start = position
-      ?? clampToViewport({ left: rect?.left ?? 0, top: rect?.top ?? 0 }, size, viewport());
+    const start = position ?? clampToViewport({ left: rect?.left ?? 0, top: rect?.top ?? 0 }, size, viewport());
     drag = {
       pointerId: event.pointerId,
       originX: event.clientX ?? 0,
@@ -300,7 +309,7 @@ export function createIndicator({
       // a synchronous layout at pointer frequency (120Hz+) on a page we do not
       // own — write, read, write, every single move event.
       size,
-      moved: false
+      moved: false,
     };
     // Capture is NOT taken here. See takeCapture, below.
   };
@@ -320,13 +329,15 @@ export function createIndicator({
    * Best-effort: it throws for a pointer id the browser no longer considers
    * active, and that must not abort a drag that is otherwise fine.
    */
-  const takeCapture = pointerId => {
+  const takeCapture = (pointerId) => {
     try {
       element.setPointerCapture?.(pointerId);
-    } catch { /* capture is an optimisation, not a requirement */ }
+    } catch {
+      /* capture is an optimisation, not a requirement */
+    }
   };
 
-  const onPointerMove = event => {
+  const onPointerMove = (event) => {
     if (drag == null || (event.pointerId != null && event.pointerId !== drag.pointerId)) return;
     const dx = (event.clientX ?? 0) - drag.originX;
     const dy = (event.clientY ?? 0) - drag.originY;
@@ -356,8 +367,7 @@ export function createIndicator({
    * matchMedia check that could drift from it.
    */
   function snapToNearestSide(size) {
-    const side = sideFor(position?.left ?? 0,
-      finiteOr(size?.width, FALLBACK_SIZE.width), viewport().width);
+    const side = sideFor(position?.left ?? 0, finiteOr(size?.width, FALLBACK_SIZE.width), viewport().width);
     snapping = true;
     paintClasses();
     applyDocked(side, position?.top ?? 0, size);
@@ -381,17 +391,19 @@ export function createIndicator({
     drag = null;
     try {
       element.releasePointerCapture?.(pointerId);
-    } catch { /* already released, or never captured */ }
+    } catch {
+      /* already released, or never captured */
+    }
     if (!commit || !moved) return;
     suppressClick = true;
     snapToNearestSide(size);
   };
 
   const onPointerUp = endDrag;
-  const onPointerCancel = event => endDrag(event, { commit: false });
+  const onPointerCancel = (event) => endDrag(event, { commit: false });
 
   /** Right-click opens the settings. */
-  const onContextMenu = event => {
+  const onContextMenu = (event) => {
     event.preventDefault?.();
     onSettings();
   };
@@ -403,13 +415,13 @@ export function createIndicator({
     ['pointermove', onPointerMove],
     ['pointerup', onPointerUp],
     ['pointercancel', onPointerCancel],
-    ['contextmenu', onContextMenu]
+    ['contextmenu', onContextMenu],
   ];
 
-  const bindDrag = target => {
+  const bindDrag = (target) => {
     for (const [type, handler] of SURFACE_EVENTS) target.addEventListener?.(type, handler);
   };
-  const unbindDrag = target => {
+  const unbindDrag = (target) => {
     for (const [type, handler] of SURFACE_EVENTS) target.removeEventListener?.(type, handler);
   };
 
@@ -438,7 +450,7 @@ export function createIndicator({
 
   // Enter/Space on a focused chip do what a click does. The chip announces
   // itself as a button, so it has to behave like one.
-  element.addEventListener('keydown', event => {
+  element.addEventListener('keydown', (event) => {
     if (event.key !== 'Enter' && event.key !== ' ' && event.key !== 'Spacebar') return;
     event.preventDefault?.();
     activate();
@@ -482,9 +494,7 @@ export function createIndicator({
     // Turns while a sync is in flight; theme.mjs stills it under reduced motion.
     icon.className = style === STATES.syncing ? 'psnppp-ic psnppp-spin' : 'psnppp-ic';
     const hint = CLICK_HINT[style.action] ?? CLICK_HINT.sync;
-    const title = text
-      ? `PSNP++ — ${text}\n${hint[0].toUpperCase()}${hint.slice(1)}`
-      : `PSNP++ — ${hint}`;
+    const title = text ? `PSNP++ — ${text}\n${hint[0].toUpperCase()}${hint.slice(1)}` : `PSNP++ — ${hint}`;
     element.title = title;
     // Screen readers do not read `title` on a div reliably, and the label alone
     // ("Offline") does not carry the reason the chip is offline.
@@ -533,6 +543,6 @@ export function createIndicator({
      * the chip actually sits in until then, so the panel always has a real
      * side to open away from instead of a third "unknown" case to handle.
      */
-    getSide: () => dockSide
+    getSide: () => dockSide,
   };
 }

@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
  */
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const read = rel => readFileSync(resolve(root, rel), 'utf8');
+const read = (rel) => readFileSync(resolve(root, rel), 'utf8');
 
 const pkg = JSON.parse(read('package.json'));
 const bundle = read('dist/psnppp.user.js');
@@ -32,8 +32,11 @@ test('banner.txt still derives @version rather than hardcoding one', () => {
   assert.match(bannerTemplate, /@version\s+\{\{VERSION\}\}/);
 });
 
-test('both artifacts carry package.json\'s version, and no placeholder leaked', () => {
-  for (const [name, text] of [['bundle', bundle], ['meta', meta]]) {
+test("both artifacts carry package.json's version, and no placeholder leaked", () => {
+  for (const [name, text] of [
+    ['bundle', bundle],
+    ['meta', meta],
+  ]) {
     assert.match(text, new RegExp(`@version\\s+${pkg.version.replace(/\./g, '\\.')}\\b`), name);
     assert.equal(text.includes('{{VERSION}}'), false, `${name} still has the placeholder`);
   }
@@ -49,7 +52,7 @@ test('the meta file is the metadata block and nothing else', () => {
   assert.equal(meta.includes('function'), false);
 });
 
-test('the bundle\'s metadata block is byte-identical to the meta file', () => {
+test("the bundle's metadata block is byte-identical to the meta file", () => {
   // Tampermonkey compares the @version it polled from @updateURL against the
   // one in the file it then downloads. If those two ever disagree, the update
   // either offers itself forever or never at all.
@@ -80,7 +83,7 @@ test('every runtime-critical directive survives the build', () => {
     /@grant\s+GM\.deleteValue/,
     /@match\s+https:\/\/psnprofiles\.com\/\*/,
     /@name\s+PSNP\+\+/,
-    /@namespace\s+psnppp\.trippixn/
+    /@namespace\s+psnppp\.trippixn/,
   ];
   for (const pattern of required) {
     assert.match(meta, pattern);

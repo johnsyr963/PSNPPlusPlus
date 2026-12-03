@@ -46,6 +46,7 @@ COUNTED = ("pushes", "pulls", "conflicts", "logs", "rejected", "faults", "errors
 # Helpers
 # =============================================================================
 
+
 def _hash(text: str) -> str:
     """A device label is never kept as itself: the state file holds this."""
     return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
@@ -58,6 +59,7 @@ def today_eastern() -> str:
 # =============================================================================
 # Counters
 # =============================================================================
+
 
 class Counters:
     """Thread-safe tallies of the day's work, saved to disk. `take` returns them and resets.
@@ -167,8 +169,12 @@ class Counters:
         if not self._path:
             return
         state = {
-            "day": self._day, "counts": self._counts, "devices": self._devices,
-            "new_devices": self._new_devices, "seen": self._seen, "yesterday": self._yesterday,
+            "day": self._day,
+            "counts": self._counts,
+            "devices": self._devices,
+            "new_devices": self._new_devices,
+            "seen": self._seen,
+            "yesterday": self._yesterday,
         }
         try:
             temp = f"{self._path}.tmp"
@@ -183,6 +189,7 @@ class Counters:
 # =============================================================================
 # Formatting
 # =============================================================================
+
 
 def next_midnight(now: datetime, zone: ZoneInfo = DIGEST_ZONE) -> datetime:
     """The next local midnight strictly after `now`.
@@ -201,9 +208,9 @@ def format_bytes(count: int) -> str:
     count = max(0, int(count))
     if count < 1024:
         return f"{count} B"
-    if count < 1024 ** 2:
+    if count < 1024**2:
         return f"{count / 1024:.1f} KB"
-    return f"{count / 1024 ** 2:.1f} MB"
+    return f"{count / 1024**2:.1f} MB"
 
 
 def format_duration(seconds: float) -> str:
@@ -265,6 +272,7 @@ def render_digest(
 # =============================================================================
 # Digest
 # =============================================================================
+
 
 class DailyDigest:
     """Fires one digest at each local midnight, on a daemon thread.

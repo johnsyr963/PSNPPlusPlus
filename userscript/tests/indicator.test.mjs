@@ -2,12 +2,25 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createIndicator } from '../src/ui/indicator.mjs';
 import {
-  clampToViewport, isUsablePosition, isDockSide, sideFor, dockedLeft, EDGE_MARGIN, RESIZE_SETTLE_MS
+  clampToViewport,
+  isUsablePosition,
+  isDockSide,
+  sideFor,
+  dockedLeft,
+  EDGE_MARGIN,
+  RESIZE_SETTLE_MS,
 } from '../src/ui/chip-geometry.mjs';
 import { POSITION_KEY } from '../src/constants/storage-keys.mjs';
 import { EDGE_INSET_PX, DOCK_SNAP_MS } from '../src/ui/theme.mjs';
-import { installFakeDocument, uninstallFakeDocument, installFakeWindow, uninstallFakeWindow,
-  installFakeGM, uninstallFakeGM, find } from './fake-dom.mjs';
+import {
+  installFakeDocument,
+  uninstallFakeDocument,
+  installFakeWindow,
+  uninstallFakeWindow,
+  installFakeGM,
+  uninstallFakeGM,
+  find,
+} from './fake-dom.mjs';
 
 /**
  * The chip is driven through dispatched events rather than by poking at its
@@ -20,16 +33,24 @@ const spies = () => {
   return {
     calls,
     handlers: {
-      onSyncNow() { calls.sync += 1; },
-      onSettings() { calls.settings += 1; },
-      onReload() { calls.reload += 1; },
-      onUpdate() { calls.update += 1; }
-    }
+      onSyncNow() {
+        calls.sync += 1;
+      },
+      onSettings() {
+        calls.settings += 1;
+      },
+      onReload() {
+        calls.reload += 1;
+      },
+      onUpdate() {
+        calls.update += 1;
+      },
+    },
   };
 };
 
 /** Wait past the resize debounce, plus a turn for the persist promise. */
-const settled = () => new Promise(resolve => setTimeout(resolve, RESIZE_SETTLE_MS + 20));
+const settled = () => new Promise((resolve) => setTimeout(resolve, RESIZE_SETTLE_MS + 20));
 
 /** A chip wired to spies, with position storage stubbed out unless overridden. */
 function build(extra = {}) {
@@ -37,10 +58,12 @@ function build(extra = {}) {
   const saved = [];
   const indicator = createIndicator({
     ...handlers,
-    savePosition: async position => { saved.push(position); },
+    savePosition: async (position) => {
+      saved.push(position);
+    },
     loadPosition: async () => null,
     onPositionError: () => {},
-    ...extra
+    ...extra,
   });
   return { calls, indicator, element: indicator.element, saved };
 }
@@ -51,7 +74,9 @@ test('createIndicator does not throw on unknown state', () => {
   installFakeDocument();
   try {
     const { indicator } = build();
-    assert.doesNotThrow(() => { indicator.setState('some-bogus-state'); });
+    assert.doesNotThrow(() => {
+      indicator.setState('some-bogus-state');
+    });
   } finally {
     uninstallFakeDocument();
   }
@@ -71,8 +96,7 @@ test('createIndicator does not throw on an Object.prototype key', () => {
       // BOTH branches. The tooltip only capitalises the click hint when there
       // IS a detail, so `setState(state)` alone takes the other branch.
       assert.doesNotThrow(() => indicator.setState(state), `setState(${state}) must not throw`);
-      assert.doesNotThrow(() => indicator.setState(state, 'Revision 7'),
-        `setState(${state}, detail) must not throw`);
+      assert.doesNotThrow(() => indicator.setState(state, 'Revision 7'), `setState(${state}, detail) must not throw`);
     }
   } finally {
     uninstallFakeDocument();
@@ -98,7 +122,9 @@ test('createIndicator does not throw on valid state', () => {
   installFakeDocument();
   try {
     const { indicator } = build();
-    assert.doesNotThrow(() => { indicator.setState('synced'); });
+    assert.doesNotThrow(() => {
+      indicator.setState('synced');
+    });
   } finally {
     uninstallFakeDocument();
   }
@@ -196,7 +222,11 @@ test('right-click still opens settings from the update state', () => {
     const { calls, indicator, element } = build();
     indicator.setState('update', '1.10.0 is available');
     let prevented = false;
-    element.dispatch('contextmenu', { preventDefault() { prevented = true; } });
+    element.dispatch('contextmenu', {
+      preventDefault() {
+        prevented = true;
+      },
+    });
     assert.equal(calls.settings, 1);
     assert.equal(calls.update, 0);
     assert.ok(prevented);
@@ -211,7 +241,11 @@ test('right-click still opens settings from the reload state', () => {
     const { calls, indicator, element } = build();
     indicator.setState('reload', 'Revision 7');
     let prevented = false;
-    element.dispatch('contextmenu', { preventDefault() { prevented = true; } });
+    element.dispatch('contextmenu', {
+      preventDefault() {
+        prevented = true;
+      },
+    });
     assert.equal(calls.settings, 1);
     assert.equal(calls.reload, 0);
     assert.ok(prevented);
@@ -230,7 +264,7 @@ test('settled states are unlit and states that need the user are not', () => {
   installFakeDocument();
   try {
     const { indicator, element } = build();
-    const tierOf = state => {
+    const tierOf = (state) => {
       indicator.setState(state, 'detail');
       return (/psnppp-tier-(\w+)/.exec(element.className) ?? [])[1];
     };
@@ -317,14 +351,18 @@ test('setState is total for non-string arguments too', () => {
   installFakeDocument();
   try {
     const { indicator, element } = build();
-    const hostile = { toString() { throw new Error('nope'); } };
+    const hostile = {
+      toString() {
+        throw new Error('nope');
+      },
+    };
     const cases = [
       ['an object with a throwing toString', hostile, 'x'],
       ['a null-prototype object', Object.create(null), 'x'],
       ['a Symbol detail', 'idle', Symbol('s')],
       ['null', null, null],
       ['a number', 42, 7],
-      ['undefined', undefined, undefined]
+      ['undefined', undefined, undefined],
     ];
     for (const [what, state, detail] of cases) {
       assert.doesNotThrow(() => indicator.setState(state, detail), `${what} must not throw`);
@@ -365,26 +403,25 @@ test('Enter and Space do what a click does on a focused chip', () => {
 // --- clamping: the chip must never end up unreachable -----------------------
 
 test('clampToViewport keeps a position that is already on screen', () => {
-  const result = clampToViewport({ left: 400, top: 300 }, { width: 120, height: 26 },
-    { width: 1280, height: 800 });
+  const result = clampToViewport({ left: 400, top: 300 }, { width: 120, height: 26 }, { width: 1280, height: 800 });
   assert.deepEqual(result, { left: 400, top: 300 });
 });
 
 test('clampToViewport pulls a position past the right or bottom edge back in', () => {
   const size = { width: 120, height: 26 };
   const view = { width: 1280, height: 800 };
-  assert.deepEqual(clampToViewport({ left: 5000, top: 5000 }, size, view),
-    { left: 1280 - 120 - EDGE_MARGIN, top: 800 - 26 - EDGE_MARGIN });
-  assert.deepEqual(clampToViewport({ left: -900, top: -40 }, size, view),
-    { left: EDGE_MARGIN, top: EDGE_MARGIN });
+  assert.deepEqual(clampToViewport({ left: 5000, top: 5000 }, size, view), {
+    left: 1280 - 120 - EDGE_MARGIN,
+    top: 800 - 26 - EDGE_MARGIN,
+  });
+  assert.deepEqual(clampToViewport({ left: -900, top: -40 }, size, view), { left: EDGE_MARGIN, top: EDGE_MARGIN });
 });
 
 test('clampToViewport pins to the reachable corner when the chip is wider than the viewport', () => {
   // Not a hypothetical: the panel is 300px and a phone in portrait is 320.
   // Clamping to a NEGATIVE "furthest allowed" edge would push the chip off the
   // top-left — off screen in the other direction, which is the same bug.
-  const result = clampToViewport({ left: 200, top: 200 }, { width: 400, height: 500 },
-    { width: 320, height: 480 });
+  const result = clampToViewport({ left: 200, top: 200 }, { width: 400, height: 500 }, { width: 320, height: 480 });
   assert.deepEqual(result, { left: EDGE_MARGIN, top: EDGE_MARGIN });
 });
 
@@ -394,15 +431,16 @@ test('clampToViewport never emits NaN from a corrupted stored value', () => {
   // repeats the failure with no way for the user to correct it.
   for (const bad of [{ left: NaN, top: 10 }, { left: 'x', top: null }, null, undefined, {}]) {
     const result = clampToViewport(bad, { width: 120, height: 26 }, { width: 1280, height: 800 });
-    assert.ok(Number.isFinite(result.left) && Number.isFinite(result.top),
-      `${JSON.stringify(bad)} produced ${JSON.stringify(result)}`);
+    assert.ok(
+      Number.isFinite(result.left) && Number.isFinite(result.top),
+      `${JSON.stringify(bad)} produced ${JSON.stringify(result)}`,
+    );
   }
 });
 
 test('isUsablePosition accepts only a pair of finite numbers', () => {
   assert.equal(isUsablePosition({ left: 1, top: 2 }), true);
-  for (const bad of [null, undefined, {}, { left: 1 }, { left: NaN, top: 2 },
-    { left: '1', top: '2' }, 'nope', 42]) {
+  for (const bad of [null, undefined, {}, { left: 1 }, { left: NaN, top: 2 }, { left: '1', top: '2' }, 'nope', 42]) {
     assert.equal(isUsablePosition(bad), false, JSON.stringify(bad));
   }
 });
@@ -585,9 +623,12 @@ test('a snap adds the transition class and lifts it again once it is done', asyn
 
     assert.match(element.className, /psnppp-dock-snap/, 'the snap class is on immediately');
 
-    await new Promise(resolve => setTimeout(resolve, DOCK_SNAP_MS + 20));
-    assert.doesNotMatch(element.className, /psnppp-dock-snap/,
-      'and lifted again once the transition has had time to finish');
+    await new Promise((resolve) => setTimeout(resolve, DOCK_SNAP_MS + 20));
+    assert.doesNotMatch(
+      element.className,
+      /psnppp-dock-snap/,
+      'and lifted again once the transition has had time to finish',
+    );
   } finally {
     uninstallFakeWindow();
     uninstallFakeDocument();
@@ -648,18 +689,22 @@ test('a drag is clamped while it happens, not only when it is saved', () => {
     element.dispatch('pointerdown', { pointerId: 1, button: 0, clientX: 640, clientY: 410 });
     element.dispatch('pointermove', { pointerId: 1, clientX: 9000, clientY: 9000 });
 
-    assert.deepEqual(indicator.getPosition(),
+    assert.deepEqual(
+      indicator.getPosition(),
       { left: 1280 - 120 - EDGE_MARGIN, top: 800 - 26 - EDGE_MARGIN },
-      'clamped mid-drag, using the drag margin');
+      'clamped mid-drag, using the drag margin',
+    );
 
     element.dispatch('pointerup', { pointerId: 1, clientX: 9000, clientY: 9000 });
 
     // On release it snaps to the dock inset instead — a different, slightly
     // larger number from the drag-time clamp margin, reused from theme.mjs
     // rather than invented for this feature.
-    assert.deepEqual(indicator.getPosition(),
+    assert.deepEqual(
+      indicator.getPosition(),
       { left: 1280 - 120 - EDGE_INSET_PX, top: 800 - 26 - EDGE_MARGIN },
-      'docked on release, using the edge inset');
+      'docked on release, using the edge inset',
+    );
   } finally {
     uninstallFakeWindow();
     uninstallFakeDocument();
@@ -673,7 +718,7 @@ test('a saved position with a docked side is restored on that side', async () =>
   installFakeWindow({ width: 1280, height: 800 });
   try {
     const { indicator, element, saved } = build({
-      loadPosition: async () => ({ left: 1280 - 120 - EDGE_INSET_PX, top: 200, side: 'right' })
+      loadPosition: async () => ({ left: 1280 - 120 - EDGE_INSET_PX, top: 200, side: 'right' }),
     });
     layout(element, { left: 0, top: 0 });
 
@@ -725,7 +770,7 @@ test('a position saved on a wide monitor is clamped back into a laptop viewport'
   installFakeWindow({ width: 1280, height: 800 });
   try {
     const { indicator, element, saved } = build({
-      loadPosition: async () => ({ left: 3300, top: 1380, side: 'right' })
+      loadPosition: async () => ({ left: 3300, top: 1380, side: 'right' }),
     });
     layout(element, { left: 0, top: 0 });
 
@@ -744,67 +789,65 @@ test('a position saved on a wide monitor is clamped back into a laptop viewport'
   }
 });
 
-test('a resize to a narrower viewport keeps a right-docked chip docked right and fully visible',
-  async () => {
-    installFakeDocument();
-    const fake = installFakeWindow({ width: 1920, height: 1080 });
-    try {
-      const { indicator, element, saved } = build();
-      layout(element, { left: 1700, top: 1000 });
-      // Dropped near the right edge of a 1920-wide viewport — docks right.
-      drag(element, { x: 1750, y: 1010 }, { x: 1800, y: 1040 });
-      assert.equal(indicator.getSide(), 'right');
-      assert.deepEqual(indicator.getPosition(), { left: 1920 - 120 - EDGE_INSET_PX, top: 1030 });
+test('a resize to a narrower viewport keeps a right-docked chip docked right and fully visible', async () => {
+  installFakeDocument();
+  const fake = installFakeWindow({ width: 1920, height: 1080 });
+  try {
+    const { indicator, element, saved } = build();
+    layout(element, { left: 1700, top: 1000 });
+    // Dropped near the right edge of a 1920-wide viewport — docks right.
+    drag(element, { x: 1750, y: 1010 }, { x: 1800, y: 1040 });
+    assert.equal(indicator.getSide(), 'right');
+    assert.deepEqual(indicator.getPosition(), { left: 1920 - 120 - EDGE_INSET_PX, top: 1030 });
 
-      fake.resize(1024, 640);
-      // The re-dock is debounced now: a window dragged by its corner fires a
-      // continuous stream of resize events, and each one measured and wrote to
-      // the surface. Waiting for the stream to settle is part of the behaviour.
-      await settled();
+    fake.resize(1024, 640);
+    // The re-dock is debounced now: a window dragged by its corner fires a
+    // continuous stream of resize events, and each one measured and wrote to
+    // the surface. Waiting for the stream to settle is part of the behaviour.
+    await settled();
 
-      // STILL docked right — not re-derived from the old absolute left, which
-      // on a 1024-wide screen would be nowhere near the right edge any more.
-      assert.equal(indicator.getSide(), 'right');
-      const after = indicator.getPosition();
-      assert.deepEqual(after, { left: 1024 - 120 - EDGE_INSET_PX, top: 640 - 26 - EDGE_MARGIN });
-      // Fully on screen: both edges of the chip are within the new viewport.
-      assert.ok(after.left >= 0 && after.left + 120 <= 1024, 'chip fits horizontally');
-      assert.ok(after.top >= 0 && after.top + 26 <= 640, 'chip fits vertically');
-      await Promise.resolve();
-      assert.deepEqual(saved.at(-1), { ...after, side: 'right' });
-    } finally {
-      uninstallFakeWindow();
-      uninstallFakeDocument();
-    }
-  });
+    // STILL docked right — not re-derived from the old absolute left, which
+    // on a 1024-wide screen would be nowhere near the right edge any more.
+    assert.equal(indicator.getSide(), 'right');
+    const after = indicator.getPosition();
+    assert.deepEqual(after, { left: 1024 - 120 - EDGE_INSET_PX, top: 640 - 26 - EDGE_MARGIN });
+    // Fully on screen: both edges of the chip are within the new viewport.
+    assert.ok(after.left >= 0 && after.left + 120 <= 1024, 'chip fits horizontally');
+    assert.ok(after.top >= 0 && after.top + 26 <= 640, 'chip fits vertically');
+    await Promise.resolve();
+    assert.deepEqual(saved.at(-1), { ...after, side: 'right' });
+  } finally {
+    uninstallFakeWindow();
+    uninstallFakeDocument();
+  }
+});
 
-test('a resize to a narrower viewport keeps a left-docked chip docked left and fully visible',
-  async () => {
-    installFakeDocument();
-    const fake = installFakeWindow({ width: 1920, height: 1080 });
-    try {
-      const { indicator, element, saved } = build();
-      layout(element, { left: 200, top: 900 });
-      // Dropped near the left edge — docks left.
-      drag(element, { x: 250, y: 910 }, { x: 150, y: 940 });
-      assert.equal(indicator.getSide(), 'left');
-      assert.deepEqual(indicator.getPosition(), { left: EDGE_INSET_PX, top: 930 });
+test('a resize to a narrower viewport keeps a left-docked chip docked left and fully visible', async () => {
+  installFakeDocument();
+  const fake = installFakeWindow({ width: 1920, height: 1080 });
+  try {
+    const { indicator, element, saved } = build();
+    layout(element, { left: 200, top: 900 });
+    // Dropped near the left edge — docks left.
+    drag(element, { x: 250, y: 910 }, { x: 150, y: 940 });
+    assert.equal(indicator.getSide(), 'left');
+    assert.deepEqual(indicator.getPosition(), { left: EDGE_INSET_PX, top: 930 });
 
-      fake.resize(320, 480);
-      await settled();
+    fake.resize(320, 480);
+    await settled();
 
-      assert.equal(indicator.getSide(), 'left');
-      const after = indicator.getPosition();
-      assert.deepEqual(after, { left: EDGE_INSET_PX, top: 480 - 26 - EDGE_MARGIN });
-      assert.ok(after.left >= 0 && after.left + 120 <= 320, 'chip fits horizontally');
-      assert.ok(after.top >= 0 && after.top + 26 <= 480, 'chip fits vertically');
-      await Promise.resolve();
-      assert.deepEqual(saved.at(-1), { ...after, side: 'left' });
-    } finally {
-      uninstallFakeWindow();
-      uninstallFakeDocument();
-    }
-  });
+    assert.equal(indicator.getSide(), 'left');
+    const after = indicator.getPosition();
+    assert.deepEqual(after, { left: EDGE_INSET_PX, top: 480 - 26 - EDGE_MARGIN });
+    assert.ok(after.left >= 0 && after.left + 120 <= 320, 'chip fits horizontally');
+    assert.ok(after.top >= 0 && after.top + 26 <= 480, 'chip fits vertically');
+    await Promise.resolve();
+    assert.deepEqual(saved.at(-1), { ...after, side: 'left' });
+  } finally {
+    uninstallFakeWindow();
+    uninstallFakeDocument();
+  }
+});
 
 test('a resize before the chip was ever placed leaves it in its default corner', () => {
   installFakeDocument();
@@ -842,9 +885,13 @@ test('a throwing position store costs the position, never the chip', async () =>
   try {
     const errors = [];
     const { indicator, element } = build({
-      loadPosition: async () => { throw new Error('storage is gone'); },
-      savePosition: async () => { throw new Error('storage is gone'); },
-      onPositionError: error => errors.push(error)
+      loadPosition: async () => {
+        throw new Error('storage is gone');
+      },
+      savePosition: async () => {
+        throw new Error('storage is gone');
+      },
+      onPositionError: (error) => errors.push(error),
     });
 
     assert.equal(await indicator.restorePosition(), null);
@@ -857,8 +904,11 @@ test('a throwing position store costs the position, never the chip', async () =>
     // Dropped at x=290, nearer the left edge of the (default 1280-wide) fake
     // window — docks left. The point of this test is that a storage failure
     // costs only the SAVE, never the on-screen move or the dock itself.
-    assert.deepEqual(indicator.getPosition(), { left: EDGE_INSET_PX, top: 290 },
-      'the chip still moved on screen, and still docked');
+    assert.deepEqual(
+      indicator.getPosition(),
+      { left: EDGE_INSET_PX, top: 290 },
+      'the chip still moved on screen, and still docked',
+    );
   } finally {
     uninstallFakeWindow();
     uninstallFakeDocument();
@@ -909,7 +959,6 @@ test('a position stored as JSON text by an older build still restores, docked to
   }
 });
 
-
 test('destroy releases the window resize listener', () => {
   // It is installed on `window`, which outlives the chip.
   installFakeDocument();
@@ -924,4 +973,3 @@ test('destroy releases the window resize listener', () => {
     uninstallFakeDocument();
   }
 });
-

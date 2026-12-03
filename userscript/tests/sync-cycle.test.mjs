@@ -9,23 +9,39 @@ import { runSyncCycle } from '../src/sync/sync-cycle.mjs';
 const fakeStorage = (initial = {}) => {
   const data = { ...initial };
   return {
-    getItem: key => (key in data ? data[key] : null),
-    setItem: (key, value) => { data[key] = String(value); },
-    removeItem: key => { delete data[key]; }
+    getItem: (key) => (key in data ? data[key] : null),
+    setItem: (key, value) => {
+      data[key] = String(value);
+    },
+    removeItem: (key) => {
+      delete data[key];
+    },
   };
 };
 
 const list = (id, name, games = [], over = {}) => ({
-  id, name, tags: [], removeStartedGames: false, removeGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games, ...over
+  id,
+  name,
+  tags: [],
+  removeStartedGames: false,
+  removeGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games,
+  ...over,
 });
-const game = id => ({ id, title: `Game ${id}`, platforms: { ps5: true }, tags: [] });
+const game = (id) => ({ id, title: `Game ${id}`, platforms: { ps5: true }, tags: [] });
 const gameTitled = (id, title) => ({ id, title, platforms: { ps5: true }, tags: [] });
 
 /** Server stub holding one document. */
 const fakeServer = (doc = emptyDoc(), revision = 0) => ({
-  doc, revision,
-  async getState() { return { revision: this.revision, updatedAt: 0, doc: this.doc }; },
+  doc,
+  revision,
+  async getState() {
+    return { revision: this.revision, updatedAt: 0, doc: this.doc };
+  },
   async putState(baseRevision, doc) {
     if (baseRevision !== this.revision) {
       return { ok: false, conflict: true, revision: this.revision, doc: this.doc };
@@ -33,7 +49,7 @@ const fakeServer = (doc = emptyDoc(), revision = 0) => ({
     this.doc = doc;
     this.revision += 1;
     return { ok: true, revision: this.revision };
-  }
+  },
 });
 
 const harness = (storage, client, base = emptyDoc()) => {
@@ -41,15 +57,22 @@ const harness = (storage, client, base = emptyDoc()) => {
   const backups = [];
   return {
     args: {
-      storage, client,
+      storage,
+      client,
       loadBase: async () => saved,
-      saveBase: async doc => { saved = doc; },
-      saveBackup: async lists => { backups.push(lists); },
+      saveBase: async (doc) => {
+        saved = doc;
+      },
+      saveBackup: async (lists) => {
+        backups.push(lists);
+      },
       confirmAdoptions: async () => true,
-      now: 1000
+      now: 1000,
     },
-    get base() { return saved; },
-    backups
+    get base() {
+      return saved;
+    },
+    backups,
   };
 };
 
@@ -71,7 +94,9 @@ test('a remote-only game lands in localStorage', async () => {
   const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1);
 
   await runSyncCycle(harness(storage, server).args);
-  const games = readLists(storage)[0].games.map(g => g.id).sort();
+  const games = readLists(storage)[0]
+    .games.map((g) => g.id)
+    .sort();
   assert.deepEqual(games, ['g1', 'g2']);
 });
 
@@ -83,7 +108,7 @@ test('remote lists in localStorage are never sent or disturbed', async () => {
   await runSyncCycle(harness(storage, server).args);
   assert.deepEqual(Object.keys(server.doc.lists), ['A']);
   const after = readLists(storage);
-  assert.equal(after.find(l => l.id === 'R').url, 'https://x/y.json');
+  assert.equal(after.find((l) => l.id === 'R').url, 'https://x/y.json');
 });
 
 test('a same-named list adopts the server id on first sync', async () => {
@@ -93,8 +118,11 @@ test('a same-named list adopts the server id on first sync', async () => {
 
   await runSyncCycle(harness(storage, server).args);
   const after = readLists(storage);
-  assert.deepEqual(after.map(l => l.id), ['remote-1']);
-  assert.deepEqual(after[0].games.map(g => g.id).sort(), ['g1', 'g2']);
+  assert.deepEqual(
+    after.map((l) => l.id),
+    ['remote-1'],
+  );
+  assert.deepEqual(after[0].games.map((g) => g.id).sort(), ['g1', 'g2']);
 });
 
 test('declining adoption leaves both lists separate', async () => {
@@ -105,7 +133,12 @@ test('declining adoption leaves both lists separate', async () => {
   h.args.confirmAdoptions = async () => false;
 
   await runSyncCycle(h.args);
-  assert.deepEqual(readLists(storage).map(l => l.id).sort(), ['local-1', 'remote-1']);
+  assert.deepEqual(
+    readLists(storage)
+      .map((l) => l.id)
+      .sort(),
+    ['local-1', 'remote-1'],
+  );
 });
 
 test('adoption reaches localStorage even when the content is identical', async () => {
@@ -114,7 +147,10 @@ test('adoption reaches localStorage even when the content is identical', async (
   const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('remote-1', 'Wishlist', [game('g1')])]), 500), 1);
 
   await runSyncCycle(harness(storage, server).args);
-  assert.deepEqual(readLists(storage).map(l => l.id), ['remote-1']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['remote-1'],
+  );
 });
 
 test('a 409 is resolved by re-merging and retrying', async () => {
@@ -159,7 +195,10 @@ test('a backup is taken before the lists are rewritten', async () => {
 
   await runSyncCycle(h.args);
   assert.equal(h.backups.length, 1);
-  assert.deepEqual(h.backups[0][0].games.map(g => g.id), ['g1']);
+  assert.deepEqual(
+    h.backups[0][0].games.map((g) => g.id),
+    ['g1'],
+  );
 });
 
 test('an unchanged sync writes no backup', async () => {
@@ -243,11 +282,16 @@ test('a 409 retry re-merges against the fresh remote copy, not a stale re-stamp 
   // A clean single-pass merge of local against R1 picks R1's title — not the R0
   // value the first (rejected) attempt would have re-stamped with a fresh `now`
   // and made look newer than R1's real 700.
-  const titleOf = games => games.find(g => g.id === 'g1').title;
+  const titleOf = (games) => games.find((g) => g.id === 'g1').title;
   assert.equal(server.doc.lists.A.games.g1.title, 'R1-title');
   assert.equal(titleOf(readLists(storage)[0].games), 'R1-title');
   // ...and the local edit that made the push necessary must not be lost to the retry.
-  assert.deepEqual(readLists(storage)[0].games.map(g => g.id).sort(), ['g1', 'g2']);
+  assert.deepEqual(
+    readLists(storage)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['g1', 'g2'],
+  );
   assert.deepEqual(Object.keys(server.doc.lists.A.games).sort(), ['g1', 'g2']);
 });
 
@@ -264,7 +308,8 @@ test('a concurrent write we had nothing to push against arrives on the next cycl
   writeLists(storage, settled);
   const base = stampChanges(emptyDoc(), toDoc(settled), 100);
   const server = countingServer(
-    stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [gameTitled('g1', 'R0-title')])]), 500), 1
+    stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [gameTitled('g1', 'R0-title')])]), 500),
+    1,
   );
   const h = harness(storage, server, base);
 
@@ -309,7 +354,10 @@ test('changed truthfully reports whether storage bytes actually changed', async 
     () => {
       const storage = fakeStorage();
       writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
-      const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1);
+      const server = fakeServer(
+        stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500),
+        1,
+      );
       return { storage, args: harness(storage, server).args };
     },
     () => {
@@ -318,7 +366,7 @@ test('changed truthfully reports whether storage bytes actually changed', async 
       const server = fakeServer(toDoc([list('B', 'Backlog', [game('g9')])]), 1);
       server.putState = async () => ({ ok: false, conflict: true, revision: 1, doc: server.doc });
       return { storage, args: { ...harness(storage, server).args, maxAttempts: 3 } };
-    }
+    },
   ];
 
   for (const build of scenarios) {
@@ -326,8 +374,11 @@ test('changed truthfully reports whether storage bytes actually changed', async 
     const before = storage.getItem(LISTS_KEY);
     const result = await runSyncCycle(args);
     const after = storage.getItem(LISTS_KEY);
-    assert.equal(result.changed, before !== after,
-      `changed=${result.changed} but storage ${before === after ? 'did not' : 'did'} change`);
+    assert.equal(
+      result.changed,
+      before !== after,
+      `changed=${result.changed} but storage ${before === after ? 'did not' : 'did'} change`,
+    );
   }
 });
 
@@ -355,9 +406,17 @@ test('a confirmed adoption survives a 409 retry instead of being duplicated', as
   assert.equal(result.status, 'synced');
   // The user already confirmed "link them" on attempt 1 — a 409 retry must not
   // silently revert to two separate "Wishlist" lists.
-  assert.deepEqual(readLists(storage).map(l => l.id), ['remote-1']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['remote-1'],
+  );
   assert.deepEqual(Object.keys(server.doc.lists), ['remote-1']);
-  assert.deepEqual(readLists(storage)[0].games.map(g => g.id).sort(), ['g1', 'g2']);
+  assert.deepEqual(
+    readLists(storage)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['g1', 'g2'],
+  );
 });
 
 // --- Fix round 3: one storage snapshot per attempt --------------------------
@@ -374,7 +433,7 @@ test('a list that becomes 📡 while the adoption confirm is open is not tombsto
   const base = toDoc([list('F', 'Frozen', [game('g1')])]);
   const server = fakeServer(
     stampChanges(emptyDoc(), toDoc([list('F', 'Frozen', [game('g1')]), list('remote-1', 'Wishlist')]), 500),
-    1
+    1,
   );
   // "Wishlist" exists on both sides under different ids, so an adoption is
   // proposed and the confirm is actually reached.
@@ -382,10 +441,7 @@ test('a list that becomes 📡 while the adoption confirm is open is not tombsto
   h.args.confirmAdoptions = async () => {
     // Second tab, while the confirm is open: PSNP+'s edit-list dialog assigns
     // `url` onto F's existing row, so F becomes a 📡 remote list.
-    writeLists(storage, [
-      list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }),
-      list('local-1', 'Wishlist')
-    ]);
+    writeLists(storage, [list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }), list('local-1', 'Wishlist')]);
     return true;
   };
 
@@ -394,15 +450,12 @@ test('a list that becomes 📡 while the adoption confirm is open is not tombsto
   // Freezing a list on one device must never delete it everywhere else.
   assert.equal(server.doc.lists.F.deletedAt, null);
   assert.deepEqual(Object.keys(server.doc.lists.F.games), ['g1']);
-  assert.equal(readLists(storage).find(l => l.id === 'F').url, 'https://x/y.json');
+  assert.equal(readLists(storage).find((l) => l.id === 'F').url, 'https://x/y.json');
 });
 
 test('a list that stops being 📡 while the adoption confirm is open survives locally', async () => {
   const storage = fakeStorage();
-  writeLists(storage, [
-    list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }),
-    list('local-1', 'Wishlist')
-  ]);
+  writeLists(storage, [list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }), list('local-1', 'Wishlist')]);
   const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('remote-1', 'Wishlist')]), 500), 1);
   const h = harness(storage, server);
   h.args.confirmAdoptions = async () => {
@@ -414,14 +467,17 @@ test('a list that stops being 📡 while the adoption confirm is open survives l
 
   const result = await runSyncCycle(h.args);
   assert.equal(result.status, 'synced');
-  assert.ok(readLists(storage).some(l => l.id === 'F'), 'F must not vanish from localStorage');
+  assert.ok(
+    readLists(storage).some((l) => l.id === 'F'),
+    'F must not vanish from localStorage',
+  );
 
   // ...and the next cycle must not read "in base, missing from local" and
   // tombstone it server-wide either.
   const second = await runSyncCycle(h.args);
   assert.equal(second.status, 'synced');
   assert.equal(server.doc.lists.F?.deletedAt ?? null, null);
-  assert.ok(readLists(storage).some(l => l.id === 'F'));
+  assert.ok(readLists(storage).some((l) => l.id === 'F'));
 });
 
 test('a storage write landing during the push is not overwritten by the stale merge', async () => {
@@ -433,10 +489,7 @@ test('a storage write landing during the push is not overwritten by the stale me
   // retries: fresh snapshot, re-merge against what it wrote, then settle. The
   // stale merge is still discarded; it is simply no longer the last word.
   const storage = fakeStorage();
-  writeLists(storage, [
-    list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }),
-    list('A', 'Wishlist')
-  ]);
+  writeLists(storage, [list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }), list('A', 'Wishlist')]);
   // The server holds a list this device has never seen, so the merge is a
   // genuine change to storage and the write path is actually reached.
   const server = fakeServer(toDoc([list('B', 'Backlog', [game('g9')])]), 1);
@@ -457,20 +510,33 @@ test('a storage write landing during the push is not overwritten by the stale me
 
   const result = await runSyncCycle(h.args);
   assert.equal(result.status, 'synced');
-  assert.ok(readLists(storage).some(l => l.id === 'F'), 'F must not vanish from localStorage');
+  assert.ok(
+    readLists(storage).some((l) => l.id === 'F'),
+    'F must not vanish from localStorage',
+  );
   assert.equal(pushes, 2, 'the aborted attempt retried instead of returning');
   // The write that landed is the retry's, computed from the snapshot that
   // already contained the other tab's write — F is syncable now, and present.
   assert.equal(result.changed, true);
-  assert.deepEqual(readLists(storage).map(l => l.id).sort(), ['A', 'B', 'F']);
+  assert.deepEqual(
+    readLists(storage)
+      .map((l) => l.id)
+      .sort(),
+    ['A', 'B', 'F'],
+  );
   // The backup is a snapshot of what the write actually replaced, not of the
   // bytes the abandoned attempt had in hand.
   assert.equal(h.backups.length, 1);
-  assert.deepEqual(h.backups[0].map(l => l.id).sort(), ['A', 'F']);
+  assert.deepEqual(h.backups[0].map((l) => l.id).sort(), ['A', 'F']);
   // base may claim exactly what reached storage — no more (that would tombstone
   // the difference server-wide) and no less (that would resurrect it).
   assert.deepEqual(Object.keys(h.base.lists).sort(), ['A', 'B', 'F']);
-  assert.deepEqual(Object.keys(h.base.lists).sort(), readLists(storage).map(l => l.id).sort());
+  assert.deepEqual(
+    Object.keys(h.base.lists).sort(),
+    readLists(storage)
+      .map((l) => l.id)
+      .sort(),
+  );
 
   // ...and the settled world is stable: the next cycle has nothing to do and
   // F was never tombstoned.
@@ -478,7 +544,12 @@ test('a storage write landing during the push is not overwritten by the stale me
   assert.equal(second.status, 'synced');
   assert.equal(second.changed, false);
   assert.equal(server.doc.lists.F?.deletedAt ?? null, null);
-  assert.deepEqual(readLists(storage).map(l => l.id).sort(), ['A', 'B', 'F']);
+  assert.deepEqual(
+    readLists(storage)
+      .map((l) => l.id)
+      .sort(),
+    ['A', 'B', 'F'],
+  );
 });
 
 // --- A CAS abort AFTER an accepted push must retry, not give up -------------
@@ -500,9 +571,14 @@ test('a storage write landing during the push is not overwritten by the stale me
 // it is just no longer the end of the cycle.
 
 /** Fires its callback exactly once: the user saves one edit, mid-cycle. */
-const oneShot = fn => {
+const oneShot = (fn) => {
   let fired = false;
-  return () => { if (!fired) { fired = true; fn(); } };
+  return () => {
+    if (!fired) {
+      fired = true;
+      fn();
+    }
+  };
 };
 
 const addGame = (storage, id) => {
@@ -513,7 +589,7 @@ const addGame = (storage, id) => {
 
 const removeGame = (storage, id) => {
   const lists = readLists(storage);
-  lists[0].games = lists[0].games.filter(g => g.id !== id);
+  lists[0].games = lists[0].games.filter((g) => g.id !== id);
   writeLists(storage, lists);
 };
 
@@ -536,42 +612,43 @@ async function casAbortAfterPush(abortDuring) {
   const A = harness(storageA, server);
   const B = harness(storageB, server);
   const runA = (now, over = {}) => runSyncCycle({ ...A.args, now, ...over });
-  const runB = now => runSyncCycle({ ...B.args, now });
+  const runB = (now) => runSyncCycle({ ...B.args, now });
 
-  await runA(1000);                       // A publishes 9000, 30
-  await runB(2000);                       // B receives them
+  await runA(1000); // A publishes 9000, 30
+  await runB(2000); // B receives them
   addGame(storageB, '55');
-  await runB(3000);                       // the server gains 55
+  await runB(3000); // the server gains 55
 
-  addGame(storageA, '77');                // A's own new game
+  addGame(storageA, '77'); // A's own new game
   const userSaves = oneShot(() => addGame(storageA, '88'));
-  const over = abortDuring === 'push'
-    ? {
-      client: {
-        getState: () => server.getState(),
-        putState: async (revision, doc) => {
-          const result = await server.putState(revision, doc);
-          userSaves();                    // lands after the push, before the CAS
-          return result;
+  const over =
+    abortDuring === 'push'
+      ? {
+          client: {
+            getState: () => server.getState(),
+            putState: async (revision, doc) => {
+              const result = await server.putState(revision, doc);
+              userSaves(); // lands after the push, before the CAS
+              return result;
+            },
+          },
         }
-      }
-    }
-    : {
-      saveBackup: async lists => {
-        A.backups.push(lists);
-        userSaves();                      // lands inside the backup await
-      }
-    };
+      : {
+          saveBackup: async (lists) => {
+            A.backups.push(lists);
+            userSaves(); // lands inside the backup await
+          },
+        };
 
   const cycle = await runA(4000, over);
   const baseAfter = A.base.lists.L1?.games ?? {};
 
-  await runB(5000);                       // B receives 77
-  const bSaw77 = (readLists(storageB)[0]?.games ?? []).some(g => g.id === '77');
+  await runB(5000); // B receives 77
+  const bSaw77 = (readLists(storageB)[0]?.games ?? []).some((g) => g.id === '77');
   removeGame(storageB, '77');
-  await runB(6000);                       // B deletes it — a tombstone is pushed
+  await runB(6000); // B deletes it — a tombstone is pushed
 
-  await runA(7000);                       // A's next cycle: does it resurrect 77?
+  await runA(7000); // A's next cycle: does it resurrect 77?
   await runB(8000);
 
   return {
@@ -579,12 +656,12 @@ async function casAbortAfterPush(abortDuring) {
     baseAfter,
     bSaw77,
     aLists: readLists(storageA),
-    bGames: (readLists(storageB)[0]?.games ?? []).map(g => g.id),
-    server
+    bGames: (readLists(storageB)[0]?.games ?? []).map((g) => g.id),
+    server,
   };
 }
 
-test('C: a CAS abort DURING the push still settles base, so another device\'s deletion holds', async () => {
+test("C: a CAS abort DURING the push still settles base, so another device's deletion holds", async () => {
   const r = await casAbortAfterPush('push');
 
   assert.equal(r.cycle.status, 'synced');
@@ -594,25 +671,29 @@ test('C: a CAS abort DURING the push still settles base, so another device\'s de
   // made, or the next cycle re-stamps 77 with a fresh `now` that outranks B's
   // tombstone.
   assert.ok('77' in r.baseAfter, 'base must record the record the server accepted');
-  assert.equal(r.server.doc.lists.L1.deletedGames['77'] != null, true,
-    'the tombstone must survive on the server too');
+  assert.equal(r.server.doc.lists.L1.deletedGames['77'] != null, true, 'the tombstone must survive on the server too');
   // ...and the edit the user made mid-cycle is not collateral damage.
-  assert.deepEqual(r.aLists[0].games.map(g => g.id).sort(),
-    ['30', '55', '88', '9000'], "A keeps its own concurrent edit and B's game");
+  assert.deepEqual(
+    r.aLists[0].games.map((g) => g.id).sort(),
+    ['30', '55', '88', '9000'],
+    "A keeps its own concurrent edit and B's game",
+  );
   assert.deepEqual(r.bGames.sort(), ['30', '55', '88', '9000']);
 });
 
-test('D: a CAS abort during saveBackup still settles base, so another device\'s deletion holds', async () => {
+test("D: a CAS abort during saveBackup still settles base, so another device's deletion holds", async () => {
   const r = await casAbortAfterPush('backup');
 
   assert.equal(r.cycle.status, 'synced');
   assert.ok(r.bSaw77, 'the scenario is only meaningful if 77 actually reached B');
   assert.ok(!r.bGames.includes('77'), '77 was deleted on B and must stay deleted');
   assert.ok('77' in r.baseAfter, 'base must record the record the server accepted');
-  assert.equal(r.server.doc.lists.L1.deletedGames['77'] != null, true,
-    'the tombstone must survive on the server too');
-  assert.deepEqual(r.aLists[0].games.map(g => g.id).sort(),
-    ['30', '55', '88', '9000'], "A keeps its own concurrent edit and B's game");
+  assert.equal(r.server.doc.lists.L1.deletedGames['77'] != null, true, 'the tombstone must survive on the server too');
+  assert.deepEqual(
+    r.aLists[0].games.map((g) => g.id).sort(),
+    ['30', '55', '88', '9000'],
+    "A keeps its own concurrent edit and B's game",
+  );
   assert.deepEqual(r.bGames.sort(), ['30', '55', '88', '9000']);
 });
 
@@ -643,8 +724,16 @@ test('the retry is bounded — storage changing on every attempt exhausts maxAtt
   assert.deepEqual(result.delta, ZERO);
   // The other tab's last write survives untouched, and base did not advance
   // past a write that never happened.
-  assert.deepEqual(readLists(storage).map(l => l.id), ['L1']);
-  assert.deepEqual(readLists(storage)[0].games.map(g => g.id).sort(), ['9000', 'x3']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['L1'],
+  );
+  assert.deepEqual(
+    readLists(storage)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['9000', 'x3'],
+  );
   assert.equal(h.base.lists.L1, undefined, 'base must not claim an abandoned write');
 });
 
@@ -661,21 +750,20 @@ test('a retry that SKIPS its own push still owes base the push the cycle already
   writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
   const server = fakeServer(toDoc([list('B', 'Backlog', [game('g9')])]), 1);
   const h = harness(storage, server);
-  const withIgnoredField = value =>
-    storage.setItem(LISTS_KEY,
-      JSON.stringify([{ ...list('A', 'Wishlist', [game('g1')]), zzIgnoredByToDoc: value }]));
+  const withIgnoredField = (value) =>
+    storage.setItem(LISTS_KEY, JSON.stringify([{ ...list('A', 'Wishlist', [game('g1')]), zzIgnoredByToDoc: value }]));
 
   let pushes = 0;
   const realPut = server.putState.bind(server);
   server.putState = async (revision, doc) => {
     pushes += 1;
-    if (pushes === 1) withIgnoredField(1);       // aborts attempt 1's CAS
+    if (pushes === 1) withIgnoredField(1); // aborts attempt 1's CAS
     return realPut(revision, doc);
   };
   let backups = 0;
   h.args.saveBackup = async () => {
     backups += 1;
-    if (backups === 1) withIgnoredField(2);      // aborts attempt 2's CAS
+    if (backups === 1) withIgnoredField(2); // aborts attempt 2's CAS
   };
 
   const result = await runSyncCycle(h.args);
@@ -683,9 +771,17 @@ test('a retry that SKIPS its own push still owes base the push the cycle already
   assert.equal(pushes, 1, 'attempt 2 re-merged to the same document and skipped its push');
   assert.equal(result.status, 'synced');
   assert.equal(result.changed, true);
-  assert.deepEqual(readLists(storage).map(l => l.id).sort(), ['A', 'B']);
-  assert.deepEqual(Object.keys(h.base.lists).sort(), ['A', 'B'],
-    'base must settle on the document the server accepted back in attempt 1');
+  assert.deepEqual(
+    readLists(storage)
+      .map((l) => l.id)
+      .sort(),
+    ['A', 'B'],
+  );
+  assert.deepEqual(
+    Object.keys(h.base.lists).sort(),
+    ['A', 'B'],
+    'base must settle on the document the server accepted back in attempt 1',
+  );
 });
 
 // --- Fix round 4: corrupt storage (P1) and unfreeze divergence (P2) ---------
@@ -745,7 +841,12 @@ test('unfreezing a 📡 list that diverged from the server does not delete the d
   // syncing F. Nothing it holds may be deleted server-wide.
   assert.deepEqual(Object.keys(server.doc.lists.F.games).sort(), ['g1', 'g2'], 'g2 must survive');
   assert.deepEqual(Object.keys(server.doc.lists.F.deletedGames), []);
-  assert.deepEqual(readLists(storage)[0].games.map(g => g.id).sort(), ['g1', 'g2']);
+  assert.deepEqual(
+    readLists(storage)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['g1', 'g2'],
+  );
 });
 
 test('a list deleted while frozen is deliberately NOT deleted server-wide (accepted tradeoff of keeping frozen lists out of base)', async () => {
@@ -777,7 +878,10 @@ test('a list deleted while frozen is deliberately NOT deleted server-wide (accep
   // Visible consequence: the server still holds F, and this device no longer
   // has any record saying otherwise, so F comes back as an ordinary synced
   // list. Deleting it again now — unfrozen — does propagate normally.
-  assert.deepEqual(readLists(storage).map(l => l.id), ['F']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['F'],
+  );
   assert.equal(readLists(storage)[0].url, undefined);
 });
 
@@ -861,8 +965,15 @@ test('valid JSON spellings of an empty array still sync (no false positive)', as
 
 /** A PSNP+ list with no `removeGames` key at all. */
 const partialList = (id, name, games = []) => ({
-  id, name, tags: [], removeStartedGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games
+  id,
+  name,
+  tags: [],
+  removeStartedGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games,
 });
 
 /** One device: its own storage and its own base, sharing a server. */
@@ -871,14 +982,18 @@ const device = (storage, server) => {
   return {
     storage,
     // saveBase mirrors main.mjs, which persists the base with JSON.stringify.
-    sync: now => runSyncCycle({
-      storage, client: server,
-      loadBase: async () => saved,
-      saveBase: async doc => { saved = JSON.parse(JSON.stringify(doc)); },
-      saveBackup: async () => {},
-      confirmAdoptions: async () => true,
-      now
-    })
+    sync: (now) =>
+      runSyncCycle({
+        storage,
+        client: server,
+        loadBase: async () => saved,
+        saveBase: async (doc) => {
+          saved = JSON.parse(JSON.stringify(doc));
+        },
+        saveBackup: async () => {},
+        confirmAdoptions: async () => true,
+        now,
+      }),
   };
 };
 
@@ -927,9 +1042,17 @@ test('a deleted list stays deleted when it omits a meta field', async () => {
   // latestActivity(B) beat the deletion, so B resurrects it — permanently, and
   // deleting it again just resurrects it again.
   await B.sync(3000);
-  assert.deepEqual(readLists(sB).map(l => l.id), [], 'the deletion must reach device B');
+  assert.deepEqual(
+    readLists(sB).map((l) => l.id),
+    [],
+    'the deletion must reach device B',
+  );
   await A.sync(4000);
-  assert.deepEqual(readLists(sA).map(l => l.id), [], 'and must not come back to device A');
+  assert.deepEqual(
+    readLists(sA).map((l) => l.id),
+    [],
+    'and must not come back to device A',
+  );
   assert.equal(server.doc.lists.A.deletedAt, 2000, 'the tombstone must survive both cycles');
 });
 
@@ -963,7 +1086,11 @@ test('a brand-new device (absent key, EMPTY base) is not corruption and pulls th
 
   const result = await runSyncCycle(h.args);
   assert.equal(result.status, 'synced');
-  assert.deepEqual(readLists(storage).map(l => l.id), ['A'], 'the server lists must arrive');
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['A'],
+    'the server lists must arrive',
+  );
   assert.equal(server.doc.lists.A.deletedAt, null, 'and nothing may be tombstoned');
 });
 
@@ -977,9 +1104,7 @@ test('a new device whose base holds only TOMBSTONES still syncs (the guard must 
   // created afterwards, and the chip tells a perfectly healthy browser its
   // data is unreadable while offering zero backups to restore.
   const storage = fakeStorage();
-  const deletedWorld = stampChanges(
-    toDoc([list('A', 'Wishlist', [game('g1')])]), emptyDoc(), 500
-  );
+  const deletedWorld = stampChanges(toDoc([list('A', 'Wishlist', [game('g1')])]), emptyDoc(), 500);
   assert.equal(deletedWorld.lists.A.deletedAt, 500, 'the server world is a tombstone');
   const server = fakeServer(deletedWorld, 1);
   const h = harness(storage, server);
@@ -1000,7 +1125,11 @@ test('a new device whose base holds only TOMBSTONES still syncs (the guard must 
   const third = await runSyncCycle({ ...h.args, now: 4000 });
   assert.equal(third.status, 'synced');
   assert.equal(third.changed, true);
-  assert.deepEqual(readLists(storage).map(l => l.id), ['Z'], 'the new list must arrive');
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['Z'],
+    'the new list must arrive',
+  );
 });
 
 test('deleting the last list ("[]") is a real deletion and still mints a tombstone', async () => {
@@ -1039,10 +1168,15 @@ test('[null] is corruption — the length check is what stops it reading as "eve
 // reports zeros, and the counts are only ever non-zero when `changed` is true.
 
 const ZERO = {
-  listsAdded: 0, listsRemoved: 0, gamesAdded: 0, gamesRemoved: 0, listsLinked: 0,
+  listsAdded: 0,
+  listsRemoved: 0,
+  gamesAdded: 0,
+  gamesRemoved: 0,
+  listsLinked: 0,
   // Named alongside the counts so the log can say WHICH game moved. Empty here
   // and asserted explicitly in the tests where something actually moved.
-  addedGames: [], removedGames: []
+  addedGames: [],
+  removedGames: [],
 };
 
 test('a cycle that pulls in a remote game reports it as one game added', async () => {
@@ -1053,21 +1187,26 @@ test('a cycle that pulls in a remote game reports it as one game added', async (
   const result = await runSyncCycle(harness(storage, server).args);
   assert.equal(result.changed, true);
   assert.deepEqual(result.delta, {
-    ...ZERO, gamesAdded: 1, addedGames: [{ title: 'Game g2', list: 'Wishlist' }]
+    ...ZERO,
+    gamesAdded: 1,
+    addedGames: [{ title: 'Game g2', list: 'Wishlist' }],
   });
 });
 
 test('a cycle that receives a whole new list counts the list AND its games', async () => {
   const storage = fakeStorage();
   writeLists(storage, [list('A', 'Wishlist')]);
-  const server = fakeServer(
-    stampChanges(emptyDoc(), toDoc([list('B', 'Backlog', [game('g8'), game('g9')])]), 500), 1
-  );
+  const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('B', 'Backlog', [game('g8'), game('g9')])]), 500), 1);
 
   const result = await runSyncCycle(harness(storage, server).args);
   assert.deepEqual(result.delta, {
-    ...ZERO, listsAdded: 1, gamesAdded: 2,
-    addedGames: [{ title: 'Game g8', list: 'Backlog' }, { title: 'Game g9', list: 'Backlog' }]
+    ...ZERO,
+    listsAdded: 1,
+    gamesAdded: 2,
+    addedGames: [
+      { title: 'Game g8', list: 'Backlog' },
+      { title: 'Game g9', list: 'Backlog' },
+    ],
   });
 });
 
@@ -1082,10 +1221,16 @@ test('a deletion arriving from another device is reported as a removal', async (
 
   const result = await runSyncCycle({ ...h.args, now: 6000 });
   assert.equal(result.changed, true);
-  assert.deepEqual(readLists(storage).map(l => l.id), ['A'], 'B really was removed locally');
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['A'],
+    'B really was removed locally',
+  );
   assert.deepEqual(result.delta, {
-    ...ZERO, listsRemoved: 1, gamesRemoved: 1,
-    removedGames: [{ title: 'Game g8', list: 'Backlog' }]
+    ...ZERO,
+    listsRemoved: 1,
+    gamesRemoved: 1,
+    removedGames: [{ title: 'Game g8', list: 'Backlog' }],
   });
 });
 
@@ -1099,8 +1244,10 @@ test('an adoption is reported as a link, not as a list removed and re-added', as
   // appeared" would be the single most alarming thing this log could say, and
   // it would be wrong — it is the same list under the id the server already had.
   assert.deepEqual(result.delta, {
-    ...ZERO, listsLinked: 1, gamesAdded: 1,
-    addedGames: [{ title: 'Game g2', list: 'Wishlist' }]
+    ...ZERO,
+    listsLinked: 1,
+    gamesAdded: 1,
+    addedGames: [{ title: 'Game g2', list: 'Wishlist' }],
   });
 });
 
@@ -1142,10 +1289,7 @@ test('a cycle aborted by the CAS reports the delta of the write that actually la
   // has to be the retry's write, not the abandoned one's intentions and not a
   // zero that would hide a real change from the history log.
   const storage = fakeStorage();
-  writeLists(storage, [
-    list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }),
-    list('A', 'Wishlist')
-  ]);
+  writeLists(storage, [list('F', 'Frozen', [game('g1')], { url: 'https://x/y.json' }), list('A', 'Wishlist')]);
   const server = fakeServer(toDoc([list('B', 'Backlog', [game('g9')])]), 1);
   const h = harness(storage, server);
 
@@ -1166,13 +1310,21 @@ test('a cycle aborted by the CAS reports the delta of the write that actually la
   // The retry's snapshot was [F, A]; what it wrote is [F, A, B]. Exactly one
   // list and its one game arrived, and nothing was removed.
   assert.deepEqual(result.delta, {
-    ...ZERO, listsAdded: 1, gamesAdded: 1,
-    addedGames: [{ title: 'Game g9', list: 'Backlog' }]
+    ...ZERO,
+    listsAdded: 1,
+    gamesAdded: 1,
+    addedGames: [{ title: 'Game g9', list: 'Backlog' }],
   });
   const after = readLists(storage);
-  assert.deepEqual(after.map(l => l.id).sort(), ['A', 'B', 'F'],
-    'the delta must match the bytes actually in storage');
-  assert.deepEqual(after.find(l => l.id === 'B').games.map(g => g.id), ['g9']);
+  assert.deepEqual(
+    after.map((l) => l.id).sort(),
+    ['A', 'B', 'F'],
+    'the delta must match the bytes actually in storage',
+  );
+  assert.deepEqual(
+    after.find((l) => l.id === 'B').games.map((g) => g.id),
+    ['g9'],
+  );
   // The abandoned half of the contract still holds: a cycle that reaches no
   // write at all claims nothing. (The bounded-retry test above pins the same
   // thing for a CAS abort that never settles.)
@@ -1211,7 +1363,7 @@ test('a settled cycle with nothing to tell the server does not push', async () =
   const server = countingServer();
   const h = harness(storage, server);
 
-  await runSyncCycle(h.args);                       // first sync: a real push
+  await runSyncCycle(h.args); // first sync: a real push
   assert.equal(server.pushes, 1);
   const revisionAfterFirst = server.revision;
 
@@ -1247,36 +1399,46 @@ test('a cycle that only RECEIVES skips the push but still writes locally', async
   const before = [list('A', 'Wishlist', [game('g1')])];
   writeLists(storage, before);
   const base = stampChanges(emptyDoc(), toDoc(before), 500);
-  const server = countingServer(
-    stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 700), 4
-  );
+  const server = countingServer(stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 700), 4);
   const h = harness(storage, server, base);
 
   const result = await runSyncCycle({ ...h.args, now: 1000 });
   assert.equal(server.pushes, 0, 'the server already holds this exact document');
   assert.equal(result.status, 'synced');
   assert.equal(result.changed, true, 'but the cycle DID write');
-  assert.deepEqual(readLists(storage)[0].games.map(g => g.id).sort(), ['g1', 'g2'],
-    'the received game must reach localStorage even though nothing was pushed');
+  assert.deepEqual(
+    readLists(storage)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['g1', 'g2'],
+    'the received game must reach localStorage even though nothing was pushed',
+  );
   assert.equal(h.backups.length, 1, 'and the pre-merge backup must still be taken');
-  assert.deepEqual(h.backups[0][0].games.map(g => g.id), ['g1'], 'of the pre-merge lists');
+  assert.deepEqual(
+    h.backups[0][0].games.map((g) => g.id),
+    ['g1'],
+    'of the pre-merge lists',
+  );
   assert.deepEqual(Object.keys(h.base.lists), ['A'], 'and base must still advance');
   assert.deepEqual(result.delta, {
-    ...ZERO, gamesAdded: 1, addedGames: [{ title: 'Game g2', list: 'Wishlist' }]
+    ...ZERO,
+    gamesAdded: 1,
+    addedGames: [{ title: 'Game g2', list: 'Wishlist' }],
   });
 });
 
 test('a brand-new device still pulls the whole server down without pushing', async () => {
   const storage = fakeStorage();
-  const server = countingServer(
-    stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1')])]), 500), 1
-  );
+  const server = countingServer(stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1')])]), 500), 1);
   const h = harness(storage, server);
 
   const result = await runSyncCycle(h.args);
   assert.equal(server.pushes, 0);
   assert.equal(result.changed, true);
-  assert.deepEqual(readLists(storage).map(l => l.id), ['A']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['A'],
+  );
   assert.deepEqual(Object.keys(h.base.lists), ['A'], 'base must advance on the skip path too');
 });
 
@@ -1314,7 +1476,7 @@ test('key order in the server document does not force a pointless push', async (
   // JSON.stringify is key-order sensitive and the server hands back whatever
   // key order it stored. A comparison that noticed the ordering would push on
   // every single cycle forever — i.e. it would silently do nothing at all.
-  const reorderKeys = value => {
+  const reorderKeys = (value) => {
     if (value === null || typeof value !== 'object') return value;
     if (Array.isArray(value)) return value.map(reorderKeys);
     const out = {};
@@ -1346,9 +1508,7 @@ test('the CAS still guards the write when the push is skipped', async () => {
   const before = [list('A', 'Wishlist', [game('g1')])];
   writeLists(storage, before);
   const base = stampChanges(emptyDoc(), toDoc(before), 500);
-  const server = countingServer(
-    stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 700), 4
-  );
+  const server = countingServer(stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 700), 4);
   const h = harness(storage, server, base);
   h.args.saveBackup = async () => {
     // A second tab writes while the backup is being taken.
@@ -1359,18 +1519,25 @@ test('the CAS still guards the write when the push is skipped', async () => {
   assert.equal(server.pushes, 0);
   assert.equal(result.changed, false, 'the write was abandoned');
   assert.deepEqual(result.delta, ZERO);
-  assert.deepEqual(readLists(storage)[0].games.map(g => g.id).sort(), ['g1', 'g9'],
-    "the other tab's write must survive");
+  assert.deepEqual(
+    readLists(storage)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['g1', 'g9'],
+    "the other tab's write must survive",
+  );
   assert.deepEqual(Object.keys(h.base.lists), ['A']);
-  assert.deepEqual(h.base.lists.A.games.g2, undefined,
-    'base must NOT advance past a write that never happened');
+  assert.deepEqual(h.base.lists.A.games.g2, undefined, 'base must NOT advance past a write that never happened');
 });
 
 test('a corrupt local state still refuses to push, and never reaches the skip check', async () => {
   const { storage, server: plain, h } = corruptionHarness();
   storage.setItem(LISTS_KEY, '{ this is not json');
   let pushes = 0;
-  plain.putState = async () => { pushes += 1; throw new Error('must not push'); };
+  plain.putState = async () => {
+    pushes += 1;
+    throw new Error('must not push');
+  };
 
   const result = await runSyncCycle(h.args);
   assert.equal(result.status, 'corrupt');
@@ -1405,7 +1572,7 @@ test('changed stays truthful across the skip path', async () => {
       const base = stampChanges(emptyDoc(), toDoc(settled), 500);
       writeLists(storage, [list('A', 'Wishlist', [game('g1'), game('g2')])]);
       return { storage, args: { ...harness(storage, fakeServer(base, 3), base).args, now: 1000 } };
-    }
+    },
   ];
 
   for (const build of scenarios) {
@@ -1413,8 +1580,11 @@ test('changed stays truthful across the skip path', async () => {
     const before = storage.getItem(LISTS_KEY);
     const result = await runSyncCycle(args);
     const after = storage.getItem(LISTS_KEY);
-    assert.equal(result.changed, before !== after,
-      `changed=${result.changed} but storage ${before === after ? 'did not' : 'did'} change`);
+    assert.equal(
+      result.changed,
+      before !== after,
+      `changed=${result.changed} but storage ${before === after ? 'did not' : 'did'} change`,
+    );
   }
 });
 
@@ -1424,7 +1594,10 @@ test('two devices still converge when neither pushes more than it must', async (
   const server = fakeServer();
   let pushes = 0;
   const realPut = server.putState.bind(server);
-  server.putState = async (rev, doc) => { pushes += 1; return realPut(rev, doc); };
+  server.putState = async (rev, doc) => {
+    pushes += 1;
+    return realPut(rev, doc);
+  };
 
   const sA = fakeStorage();
   const sB = fakeStorage();
@@ -1434,7 +1607,11 @@ test('two devices still converge when neither pushes more than it must', async (
 
   await A.sync(1000);
   await B.sync(1100);
-  assert.deepEqual(readLists(sB).map(l => l.id), ['A'], 'B receives the list');
+  assert.deepEqual(
+    readLists(sB).map((l) => l.id),
+    ['A'],
+    'B receives the list',
+  );
 
   // Quiet period: nothing changed on either device.
   const quietBaseline = pushes;
@@ -1448,7 +1625,12 @@ test('two devices still converge when neither pushes more than it must', async (
   writeLists(sB, [list('A', 'Wishlist', [game('g1'), game('g2')])]);
   await B.sync(3000);
   await A.sync(3100);
-  assert.deepEqual(readLists(sA)[0].games.map(g => g.id).sort(), ['g1', 'g2']);
+  assert.deepEqual(
+    readLists(sA)[0]
+      .games.map((g) => g.id)
+      .sort(),
+    ['g1', 'g2'],
+  );
   assert.equal(server.revision, pushes, 'the revision counts pushes and nothing else');
 });
 
@@ -1460,7 +1642,9 @@ test('pinned: a throwing saveBackup leaves storage untouched', async () => {
   const before = storage.getItem(LISTS_KEY);
   const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1);
   const h = harness(storage, server);
-  h.args.saveBackup = async () => { throw new Error('backup failed'); };
+  h.args.saveBackup = async () => {
+    throw new Error('backup failed');
+  };
 
   await assert.rejects(() => runSyncCycle(h.args), /backup failed/);
   assert.equal(storage.getItem(LISTS_KEY), before);
@@ -1471,7 +1655,9 @@ test('pinned: a getState version failure leaves storage untouched', async () => 
   writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
   const before = storage.getItem(LISTS_KEY);
   const server = fakeServer();
-  server.getState = async () => { throw new Error('Unsupported document version: 2'); };
+  server.getState = async () => {
+    throw new Error('Unsupported document version: 2');
+  };
   const h = harness(storage, server);
 
   await assert.rejects(() => runSyncCycle(h.args), /Unsupported document version/);
@@ -1485,9 +1671,7 @@ test('two cycles never share one named-games array', async () => {
   // where cycles actually run more than once.
   const storage = fakeStorage();
   writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
-  const server = fakeServer(
-    stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1
-  );
+  const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1);
   const h = harness(storage, server);
 
   const first = await runSyncCycle(h.args);
@@ -1504,9 +1688,7 @@ test('a huge first sync names a bounded number of games, not the whole library',
   const storage = fakeStorage();
   writeLists(storage, [list('A', 'Wishlist')]);
   const many = Array.from({ length: 200 }, (_, i) => game(`g${i}`));
-  const server = fakeServer(
-    stampChanges(emptyDoc(), toDoc([list('B', 'Backlog', many)]), 500), 1
-  );
+  const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('B', 'Backlog', many)]), 500), 1);
 
   const result = await runSyncCycle(harness(storage, server).args);
   assert.equal(result.delta.gamesAdded, 200, 'the COUNT stays exact');
@@ -1519,32 +1701,31 @@ test("an adoption carries PSNP+'s active-list bookmark across the rename", async
   // bookmark makes PSNP+ throw while building its green add-to-list button, so
   // the button vanishes from every row with nothing in the UI to explain it.
   const storage = fakeStorage({
-    'psnpp-scriptstate': JSON.stringify({ version: '11.16', lastActiveGameList: 'local-1' })
+    'psnpp-scriptstate': JSON.stringify({ version: '11.16', lastActiveGameList: 'local-1' }),
   });
   writeLists(storage, [list('local-1', 'Wishlist', [game('g1')])]);
-  const server = fakeServer(
-    stampChanges(emptyDoc(), toDoc([list('remote-1', 'Wishlist', [game('g2')])]), 500), 1
-  );
+  const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('remote-1', 'Wishlist', [game('g2')])]), 500), 1);
 
   const result = await runSyncCycle(harness(storage, server).args);
 
   assert.equal(result.delta.listsLinked, 1, 'the list really was adopted');
-  assert.deepEqual(readLists(storage).map(l => l.id), ['remote-1']);
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['remote-1'],
+  );
   assert.equal(
     JSON.parse(storage.getItem('psnpp-scriptstate')).lastActiveGameList,
     'remote-1',
-    'the bookmark must follow the id we renamed'
+    'the bookmark must follow the id we renamed',
   );
 });
 
 test('a cycle with no adoption leaves the bookmark alone', async () => {
   const storage = fakeStorage({
-    'psnpp-scriptstate': JSON.stringify({ lastActiveGameList: 'A' })
+    'psnpp-scriptstate': JSON.stringify({ lastActiveGameList: 'A' }),
   });
   writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
-  const server = fakeServer(
-    stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1
-  );
+  const server = fakeServer(stampChanges(emptyDoc(), toDoc([list('A', 'Wishlist', [game('g1'), game('g2')])]), 500), 1);
 
   await runSyncCycle(harness(storage, server).args);
   assert.equal(JSON.parse(storage.getItem('psnpp-scriptstate')).lastActiveGameList, 'A');
@@ -1558,7 +1739,7 @@ test('a purely local add reports itself in localDelta even though nothing was wr
   writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
   const server = fakeServer();
   const h = harness(storage, server);
-  await runSyncCycle(h.args);            // settle: base now matches storage
+  await runSyncCycle(h.args); // settle: base now matches storage
 
   writeLists(storage, [list('A', 'Wishlist', [game('g1'), gameTitled('g2', 'Bloodborne')])]);
   const result = await runSyncCycle(h.args);
@@ -1588,19 +1769,21 @@ test('a deletion from another device repoints the bookmark and reports it', asyn
   // End to end: B is deleted elsewhere, our merge removes it here, and the
   // bookmark pointing at B would otherwise kill the add-to-list button.
   const storage = fakeStorage({
-    'psnpp-scriptstate': JSON.stringify({ lastActiveGameList: 'B' })
+    'psnpp-scriptstate': JSON.stringify({ lastActiveGameList: 'B' }),
   });
   const before = [list('A', 'Wishlist', [game('g1')]), list('B', 'Backlog', [game('g8')])];
   writeLists(storage, before);
   const base = toDoc(before);
-  const server = fakeServer(
-    stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1')])]), 5000), 1
-  );
+  const server = fakeServer(stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1')])]), 5000), 1);
   const h = harness(storage, server, base);
 
   const result = await runSyncCycle({ ...h.args, now: 6000 });
 
-  assert.deepEqual(readLists(storage).map(l => l.id), ['A'], 'B really was removed');
+  assert.deepEqual(
+    readLists(storage).map((l) => l.id),
+    ['A'],
+    'B really was removed',
+  );
   assert.deepEqual(result.activeListRepair, { from: 'B', to: 'A' });
   assert.equal(JSON.parse(storage.getItem('psnpp-scriptstate')).lastActiveGameList, 'A');
 });
@@ -1613,7 +1796,7 @@ test('deleting a game locally takes a backup of the state before the deletion', 
   writeLists(storage, [list('A', 'Wishlist', [game('g1'), gameTitled('g2', 'Returnal')])]);
   const server = fakeServer();
   const h = harness(storage, server);
-  await runSyncCycle(h.args);          // settle, so base matches storage
+  await runSyncCycle(h.args); // settle, so base matches storage
   h.backups.length = 0;
 
   writeLists(storage, [list('A', 'Wishlist', [game('g1')])]);
@@ -1623,9 +1806,15 @@ test('deleting a game locally takes a backup of the state before the deletion', 
   // post-deletion. It preserved the absence and restored nothing.
   assert.equal(h.backups.length, 1, 'one snapshot per cycle');
   const saved = h.backups[0];
-  assert.deepEqual(saved.map(l => l.id), ['A']);
-  assert.deepEqual(saved[0].games.map(g => g.id).sort(), ['g1', 'g2'],
-    'the snapshot must be the state BEFORE the deletion, not after');
+  assert.deepEqual(
+    saved.map((l) => l.id),
+    ['A'],
+  );
+  assert.deepEqual(
+    saved[0].games.map((g) => g.id).sort(),
+    ['g1', 'g2'],
+    'the snapshot must be the state BEFORE the deletion, not after',
+  );
 });
 
 test('deleting a whole list locally is snapshotted too', async () => {
@@ -1641,7 +1830,7 @@ test('deleting a whole list locally is snapshotted too', async () => {
 
   assert.equal(result.localDelta.listsRemoved, 1);
   assert.equal(h.backups.length, 1);
-  assert.deepEqual(h.backups[0].map(l => l.id).sort(), ['A', 'B'], 'B is in the snapshot');
+  assert.deepEqual(h.backups[0].map((l) => l.id).sort(), ['A', 'B'], 'B is in the snapshot');
 });
 
 test('an ordinary addition does not spend a backup slot', async () => {
@@ -1666,7 +1855,8 @@ test('a deletion that also receives something is backed up once, not twice', asy
   writeLists(storage, before);
   const base = toDoc(before);
   const server = fakeServer(
-    stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1'), game('g2'), game('g9')])]), 5000), 1
+    stampChanges(base, toDoc([list('A', 'Wishlist', [game('g1'), game('g2'), game('g9')])]), 5000),
+    1,
   );
   const h = harness(storage, server, base);
 

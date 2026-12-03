@@ -5,9 +5,12 @@ import { parseVersion, isNewer, checkForUpdate } from '../src/ui/update-check.mj
 const META_URL = 'https://trippixn.com/psnppp.meta.js';
 
 /** Records calls and replies with the queued responses, matching sync-client.test.mjs's fake. */
-const fakeRequest = responses => {
+const fakeRequest = (responses) => {
   const calls = [];
-  const fn = async options => { calls.push(options); return responses.shift(); };
+  const fn = async (options) => {
+    calls.push(options);
+    return responses.shift();
+  };
   fn.calls = calls;
   return fn;
 };
@@ -17,12 +20,14 @@ const fakeGmState = (initial = null) => {
   let value = initial;
   return {
     loadState: async () => value,
-    saveState: async next => { value = next; },
-    get: () => value
+    saveState: async (next) => {
+      value = next;
+    },
+    get: () => value,
   };
 };
 
-const metaBody = version => `// ==UserScript==\n// @name PSNP++\n// @version ${version}\n// ==/UserScript==\n`;
+const metaBody = (version) => `// ==UserScript==\n// @name PSNP++\n// @version ${version}\n// ==/UserScript==\n`;
 
 // --- parseVersion ------------------------------------------------------------
 
@@ -91,7 +96,12 @@ test('a newer version on the server is reported available', async () => {
   const request = fakeRequest([{ status: 200, responseText: metaBody('1.10.0') }]);
   const { loadState, saveState } = fakeGmState();
   const result = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState,
+    saveState,
   });
   assert.deepEqual(result, { available: true, latest: '1.10.0' });
 });
@@ -100,7 +110,12 @@ test('an equal version is not reported as available', async () => {
   const request = fakeRequest([{ status: 200, responseText: metaBody('1.2.0') }]);
   const { loadState, saveState } = fakeGmState();
   const result = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState,
+    saveState,
   });
   assert.deepEqual(result, { available: false, latest: '1.2.0' });
 });
@@ -109,7 +124,12 @@ test('a malformed or absent @version resolves to not-available, never throws', a
   const request = fakeRequest([{ status: 200, responseText: '// ==UserScript==\n// ==/UserScript==\n' }]);
   const { loadState, saveState } = fakeGmState();
   const result = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState,
+    saveState,
   });
   assert.deepEqual(result, { available: false, latest: null });
 });
@@ -118,7 +138,12 @@ test('an HTML body resolves to not-available, never throws', async () => {
   const request = fakeRequest([{ status: 200, responseText: '<!DOCTYPE html><html></html>' }]);
   const { loadState, saveState } = fakeGmState();
   const result = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState,
+    saveState,
   });
   assert.deepEqual(result, { available: false, latest: null });
 });
@@ -127,28 +152,47 @@ test('a non-200 status (e.g. 404) resolves to not-available, never throws', asyn
   const request = fakeRequest([{ status: 404, responseText: 'Not Found' }]);
   const { loadState, saveState } = fakeGmState();
   const result = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState,
+    saveState,
   });
   assert.deepEqual(result, { available: false, latest: null });
 });
 
 test('a rejecting request resolves to not-available rather than rejecting', async () => {
-  const request = async () => { throw new Error('Network error'); };
+  const request = async () => {
+    throw new Error('Network error');
+  };
   const { loadState, saveState } = fakeGmState();
   await assert.doesNotReject(async () => {
     const result = await checkForUpdate({
-      currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+      currentVersion: '1.2.0',
+      metaUrl: META_URL,
+      request,
+      now: 1000,
+      loadState,
+      saveState,
     });
     assert.deepEqual(result, { available: false, latest: null });
   });
 });
 
 test('a throwing (non-promise) request resolves to not-available rather than throwing', async () => {
-  const request = () => { throw new Error('boom'); };
+  const request = () => {
+    throw new Error('boom');
+  };
   const { loadState, saveState } = fakeGmState();
   await assert.doesNotReject(async () => {
     const result = await checkForUpdate({
-      currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+      currentVersion: '1.2.0',
+      metaUrl: META_URL,
+      request,
+      now: 1000,
+      loadState,
+      saveState,
     });
     assert.deepEqual(result, { available: false, latest: null });
   });
@@ -156,10 +200,19 @@ test('a throwing (non-promise) request resolves to not-available rather than thr
 
 test('a state that fails to load or save does not break the check', async () => {
   const request = fakeRequest([{ status: 200, responseText: metaBody('1.10.0') }]);
-  const loadState = async () => { throw new Error('storage error'); };
-  const saveState = async () => { throw new Error('storage error'); };
+  const loadState = async () => {
+    throw new Error('storage error');
+  };
+  const saveState = async () => {
+    throw new Error('storage error');
+  };
   const result = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000, loadState, saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState,
+    saveState,
   });
   assert.deepEqual(result, { available: true, latest: '1.10.0' });
 });
@@ -171,16 +224,24 @@ test('a second call inside the 30-minute window does not re-request and returns 
   const state = fakeGmState();
 
   const first = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
   assert.deepEqual(first, { available: true, latest: '1.10.0' });
   assert.equal(request.calls.length, 1);
 
   // 29 minutes later, well inside the 30-minute throttle window.
   const second = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000 + 29 * 60 * 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000 + 29 * 60 * 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
   assert.deepEqual(second, { available: true, latest: '1.10.0' });
   assert.equal(request.calls.length, 1, 'the throttled call must not issue a second request');
@@ -194,15 +255,23 @@ test('taking the update clears the offer immediately, without waiting out the th
   const state = fakeGmState();
 
   const before = await checkForUpdate({
-    currentVersion: '1.4.0', metaUrl: META_URL, request, now: 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.4.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
   assert.deepEqual(before, { available: true, latest: '1.5.0' });
 
   // The user installs it. Same throttle window, but we are 1.5.0 now.
   const after = await checkForUpdate({
-    currentVersion: '1.5.0', metaUrl: META_URL, request, now: 1000 + 60 * 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.5.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000 + 60 * 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
   assert.equal(after.available, false, 'the offer must clear as soon as we are the offered version');
   assert.equal(after.latest, '1.5.0');
@@ -212,17 +281,25 @@ test('taking the update clears the offer immediately, without waiting out the th
 test('a call outside the 30-minute window re-requests', async () => {
   const request = fakeRequest([
     { status: 200, responseText: metaBody('1.10.0') },
-    { status: 200, responseText: metaBody('1.11.0') }
+    { status: 200, responseText: metaBody('1.11.0') },
   ]);
   const state = fakeGmState();
 
   await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
   const second = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000 + 31 * 60 * 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000 + 31 * 60 * 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
 
   assert.equal(request.calls.length, 2);
@@ -234,12 +311,20 @@ test('a cached not-available verdict is also throttled, not re-requested', async
   const state = fakeGmState();
 
   await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
   const second = await checkForUpdate({
-    currentVersion: '1.2.0', metaUrl: META_URL, request, now: 1000 + 1000,
-    loadState: state.loadState, saveState: state.saveState
+    currentVersion: '1.2.0',
+    metaUrl: META_URL,
+    request,
+    now: 1000 + 1000,
+    loadState: state.loadState,
+    saveState: state.saveState,
   });
 
   assert.equal(request.calls.length, 1);

@@ -5,8 +5,17 @@ import { stampChanges } from '../src/sync/merger.mjs';
 
 const NOW = 1_000_000;
 const list = (over = {}) => ({
-  id: 'L1', name: 'Wishlist', tags: [], removeStartedGames: false, removeGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games: [], ...over
+  id: 'L1',
+  name: 'Wishlist',
+  tags: [],
+  removeStartedGames: false,
+  removeGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games: [],
+  ...over,
 });
 const game = (id, over = {}) => ({ id, title: `Game ${id}`, platforms: { ps5: true }, tags: [], ...over });
 

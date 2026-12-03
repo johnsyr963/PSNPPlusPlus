@@ -54,7 +54,7 @@ const guarded = new WeakMap();
  * "quota", not an accounting figure, and computing it exactly would mean
  * encoding the whole value a second time on a path that has just failed.
  */
-const approximateBytes = value => {
+const approximateBytes = (value) => {
   try {
     return String(value ?? '').length;
   } catch {
@@ -79,18 +79,15 @@ export function isQuotaError(error) {
   if (error == null) return false;
   const name = typeof error.name === 'string' ? error.name : '';
   const code = error.code;
-  return name === 'QuotaExceededError'
-    || name === 'NS_ERROR_DOM_QUOTA_REACHED'
-    || code === 22
-    || code === 1014;
+  return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === 22 || code === 1014;
 }
 
 /** A short, human sentence for the chip's tooltip. */
 export function describeStorageFailure({ key, error, bytes }) {
   const where = key ? `"${key}"` : 'a value';
   return isQuotaError(error)
-    ? `Browser storage is full — could not save ${where} (${bytes} bytes). `
-      + 'Clearing site data for psnprofiles.com will free it.'
+    ? `Browser storage is full — could not save ${where} (${bytes} bytes). ` +
+        'Clearing site data for psnprofiles.com will free it.'
     : `Could not save ${where} to browser storage: ${error?.message ?? 'unknown error'}.`;
 }
 
@@ -117,7 +114,7 @@ export function installStorageGuard(storage, { onFailure = () => {} } = {}) {
 
   const original = {
     setItem: storage.setItem,
-    removeItem: storage.removeItem
+    removeItem: storage.removeItem,
   };
 
   const report = (key, error, bytes) => {
@@ -128,16 +125,17 @@ export function installStorageGuard(storage, { onFailure = () => {} } = {}) {
     }
   };
 
-  const guard = (name, computeBytes) => function guardedWrite(key, value) {
-    try {
-      return original[name].call(storage, key, value);
-    } catch (error) {
-      report(key, error, computeBytes(value));
-      // Rethrown on purpose. See the module note: swallowing would leave eight
-      // call sites in someone else's code believing a write landed.
-      throw error;
-    }
-  };
+  const guard = (name, computeBytes) =>
+    function guardedWrite(key, value) {
+      try {
+        return original[name].call(storage, key, value);
+      } catch (error) {
+        report(key, error, computeBytes(value));
+        // Rethrown on purpose. See the module note: swallowing would leave eight
+        // call sites in someone else's code believing a write landed.
+        throw error;
+      }
+    };
 
   const wrappedSet = guard('setItem', approximateBytes);
   const wrappedRemove = guard('removeItem', () => 0);

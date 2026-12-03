@@ -41,36 +41,35 @@
  * the only reason to spend a flourish. Settled and in-flight states never pop.
  */
 export const STATES = {
-  idle:         { label: 'Sync',         tier: 'locked',   action: 'sync',   pops: false, icon: 'syncing' },
-  syncing:      { label: 'Syncing',      tier: 'silver',   action: 'sync',   pops: false, icon: 'syncing' },
-  synced:       { label: 'Synced',       tier: 'locked',   action: 'sync',   pops: false, icon: 'synced' },
-  reload:       { label: 'Reload page',  tier: 'platinum', action: 'reload', pops: true,  icon: 'reload' },
-  offline:      { label: 'Offline',      tier: 'fault',    action: 'sync',   pops: true,  icon: 'offline' },
-  conflict:     { label: 'Conflict',     tier: 'fault',    action: 'sync',   pops: true,  icon: 'conflict' },
-  unconfigured: { label: 'Set up sync',  tier: 'bronze',   action: 'sync',   pops: true,  icon: 'key' },
+  idle: { label: 'Sync', tier: 'locked', action: 'sync', pops: false, icon: 'syncing' },
+  syncing: { label: 'Syncing', tier: 'silver', action: 'sync', pops: false, icon: 'syncing' },
+  synced: { label: 'Synced', tier: 'locked', action: 'sync', pops: false, icon: 'synced' },
+  reload: { label: 'Reload page', tier: 'platinum', action: 'reload', pops: true, icon: 'reload' },
+  offline: { label: 'Offline', tier: 'fault', action: 'sync', pops: true, icon: 'offline' },
+  conflict: { label: 'Conflict', tier: 'fault', action: 'sync', pops: true, icon: 'conflict' },
+  unconfigured: { label: 'Set up sync', tier: 'bronze', action: 'sync', pops: true, icon: 'key' },
   // This device's lists are gone or unreadable, so the cycle refused to run
   // (sync-cycle.mjs). Its own state so the chip shows the halt, not a conflict.
-  halted:       { label: 'Sync halted',  tier: 'fault',    action: 'sync',   pops: true,  icon: 'halted' },
+  halted: { label: 'Sync halted', tier: 'fault', action: 'sync', pops: true, icon: 'halted' },
   // A userscript cannot silently self-install — that would be a security hole
   // — so this is an offer, not an update. The click opens the install page in
   // a NEW tab (see onUpdate below); it deliberately does not navigate the
   // current psnprofiles.com tab away.
-  update:       { label: 'Update ready', tier: 'gold',     action: 'update', pops: true,  icon: 'update' },
+  update: { label: 'Update ready', tier: 'gold', action: 'update', pops: true, icon: 'update' },
   // PSNP+ saves its lists in a shape this build does not understand, so the
   // sync cycle never runs at all (see compat.mjs). `sync` stays the action: the
   // check re-runs at the top of every cycle, so a click is the way back the
   // moment PSNP++ is updated — and a click that cannot make things worse is the
   // right thing to leave under a chip that has just refused to touch anything.
-  incompatible: { label: 'Sync paused',  tier: 'fault',    action: 'sync',   pops: true,  icon: 'incompatible' },
+  incompatible: { label: 'Sync paused', tier: 'fault', action: 'sync', pops: true, icon: 'incompatible' },
   // A localStorage write threw — almost always a full quota (see
   // storage-guard.mjs). The page is now showing a change that is NOT in storage,
   // and storage is what the sync cycle reads, so this is the one state that says
   // the data itself is untrustworthy rather than reporting on data we trust.
   // `sync` stays the action: a cycle re-reads storage and re-reports, which is
   // the only useful thing a click can do about a quota this script cannot free.
-  storage:      { label: 'Save failed',  tier: 'fault',    action: 'sync',   pops: true,  icon: 'warning' }
+  storage: { label: 'Save failed', tier: 'fault', action: 'sync', pops: true, icon: 'warning' },
 };
-
 
 // =============================================================================
 // Click Hints
@@ -80,5 +79,5 @@ export const STATES = {
 export const CLICK_HINT = {
   sync: 'click to sync now, right-click for settings.',
   reload: 'click to reload the page, right-click for settings.',
-  update: 'click to install the update, right-click for settings.'
+  update: 'click to install the update, right-click for settings.',
 };

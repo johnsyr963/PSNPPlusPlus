@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  DEFAULT_ENDPOINT, loadConfig, saveConfig, applyConfig, isAllowedEndpoint, describeStoredKey, INSECURE_ENDPOINT_MESSAGE
+  DEFAULT_ENDPOINT,
+  loadConfig,
+  saveConfig,
+  applyConfig,
+  isAllowedEndpoint,
+  describeStoredKey,
+  INSECURE_ENDPOINT_MESSAGE,
 } from '../src/storage/config.mjs';
 
 /** A fake GM.* backed by a Map, so config.mjs can be exercised in node. */
@@ -16,7 +22,7 @@ function installFakeGM() {
     },
     async deleteValue(key) {
       store.delete(key);
-    }
+    },
   };
   return store;
 }
@@ -113,9 +119,15 @@ test('applyConfig never reaches for a browser dialog', async () => {
   // path. A stray prompt() here would be a regression, so make one fatal.
   installFakeGM();
   globalThis.window = {
-    prompt: () => { throw new Error('applyConfig used window.prompt'); },
-    alert: () => { throw new Error('applyConfig used window.alert'); },
-    confirm: () => { throw new Error('applyConfig used window.confirm'); }
+    prompt: () => {
+      throw new Error('applyConfig used window.prompt');
+    },
+    alert: () => {
+      throw new Error('applyConfig used window.alert');
+    },
+    confirm: () => {
+      throw new Error('applyConfig used window.confirm');
+    },
   };
   try {
     assert.equal((await applyConfig({ endpoint: 'https://ok.test/api', key: 'k' })).ok, true);
@@ -138,24 +150,24 @@ test('isAllowedEndpoint accepts https and loopback http, and nothing else', () =
     'https://example.test',
     'http://localhost:8091/api/psnppp',
     'http://localhost',
-    'http://127.0.0.1:8091/api/psnppp'
+    'http://127.0.0.1:8091/api/psnppp',
   ]) {
     assert.equal(isAllowedEndpoint(url), true, `${url} must be allowed`);
   }
 
   for (const url of [
-    'http://trippixn.com/api/psnppp',     // the typo this exists to catch
+    'http://trippixn.com/api/psnppp', // the typo this exists to catch
     'http://example.test',
-    'http://127.0.0.1.evil.test',         // loopback-looking, not loopback
+    'http://127.0.0.1.evil.test', // loopback-looking, not loopback
     'http://localhost.evil.test',
     'ftp://trippixn.com',
     'javascript:alert(1)',
     'file:///etc/passwd',
-    'trippixn.com/api/psnppp',            // no scheme at all
+    'trippixn.com/api/psnppp', // no scheme at all
     '//trippixn.com/api/psnppp',
     '',
     '   ',
-    'https://'
+    'https://',
   ]) {
     assert.equal(isAllowedEndpoint(url), false, `${url} must be rejected`);
   }

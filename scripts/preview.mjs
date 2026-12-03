@@ -42,9 +42,11 @@ const browser = await chromium.launch();
 // than time the shot, this takes the `prefers-reduced-motion` branch the sheet
 // already defines, which sets the sweep to `animation: none`.
 const page = await browser.newPage({
-  viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 3, reducedMotion: 'reduce'
+  viewport: { width: 1400, height: 1000 },
+  deviceScaleFactor: 3,
+  reducedMotion: 'reduce',
 });
-page.on('pageerror', e => console.log('  pageerror:', e.message));
+page.on('pageerror', (e) => console.log('  pageerror:', e.message));
 await page.goto('http://127.0.0.1:8777/scripts/preview.html');
 await page.waitForFunction(() => window.__ready === true, { timeout: 5000 });
 const content = await page.$('.col');

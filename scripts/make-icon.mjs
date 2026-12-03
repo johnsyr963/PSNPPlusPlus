@@ -45,7 +45,7 @@ const EXPORTS = [
   { name: 'icon-256.png', size: 256, shape: 'squircle' },
   { name: 'icon-128.png', size: 128, shape: 'squircle' },
   { name: 'icon-64.png', size: 64, shape: 'squircle' },
-  { name: 'icon-discord-512.png', size: 512, shape: 'circle' }
+  { name: 'icon-discord-512.png', size: 512, shape: 'circle' },
 ];
 
 const browser = await chromium.launch();
@@ -56,10 +56,13 @@ try {
     // than white, which is what a rounded icon needs on any surface.
     const page = await browser.newPage({ viewport: { width: size, height: size } });
     await page.goto(source);
-    await page.evaluate(([px, kind]) => {
-      document.documentElement.style.setProperty('--size', `${px}px`);
-      document.body.classList.toggle('circle', kind === 'circle');
-    }, [size, shape]);
+    await page.evaluate(
+      ([px, kind]) => {
+        document.documentElement.style.setProperty('--size', `${px}px`);
+        document.body.classList.toggle('circle', kind === 'circle');
+      },
+      [size, shape],
+    );
     await page.screenshot({ path: resolve(outDir, name), omitBackground: true });
     await page.close();
     console.log(`  ${name.padEnd(24)} ${size}x${size} ${shape}`);

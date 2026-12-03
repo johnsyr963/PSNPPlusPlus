@@ -20,9 +20,7 @@
  */
 export function describeFailure(error, fallback) {
   try {
-    const text = typeof error?.message === 'string' && error.message
-      ? error.message
-      : String(error);
+    const text = typeof error?.message === 'string' && error.message ? error.message : String(error);
     return text && text !== 'null' && text !== 'undefined' && text !== '[object Object]'
       ? `${fallback}: ${text}`
       : `${fallback}.`;
@@ -33,7 +31,7 @@ export function describeFailure(error, fallback) {
 }
 
 /** A timestamp as a local date and time, or "unknown time" when it cannot be read. */
-export const stamp = at => {
+export const stamp = (at) => {
   const date = new Date(at);
   return Number.isNaN(date.getTime()) ? 'unknown time' : date.toLocaleString();
 };

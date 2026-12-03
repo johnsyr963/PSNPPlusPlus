@@ -40,11 +40,11 @@ const RESTORE_LOG_WAIT_MS = 1500;
 
 /** Ask the user to approve the planned list adoptions; resolves true to go ahead. */
 export async function confirmAdoptions(adoptions) {
-  const names = adoptions.map(a => `• ${a.name}`).join('\n');
+  const names = adoptions.map((a) => `• ${a.name}`).join('\n');
   return window.confirm(
     'PSNP++ found lists on the server with the same names as lists on this ' +
-    `device:\n\n${names}\n\nLink them so they stay in sync? ` +
-    'Choose Cancel to keep them separate.'
+      `device:\n\n${names}\n\nLink them so they stay in sync? ` +
+      'Choose Cancel to keep them separate.',
   );
 }
 
@@ -83,21 +83,32 @@ async function restoreFromServer(config) {
       storage: window.localStorage,
       client,
       saveBackup,
-      setValue: (key, value) => GM.setValue(key, value)
+      setValue: (key, value) => GM.setValue(key, value),
     });
-    await sendTreeWithin({
-      endpoint: config.endpoint, key: config.key, device: currentDevice(),
-      title: 'Server Copy Restored',
-      items: [['Revision', revision], ['Lists', lists.length], ['Games', countGames(lists)]],
-      emoji: '♻️'
-    }, RESTORE_LOG_WAIT_MS);
+    await sendTreeWithin(
+      {
+        endpoint: config.endpoint,
+        key: config.key,
+        device: currentDevice(),
+        title: 'Server Copy Restored',
+        items: [
+          ['Revision', revision],
+          ['Lists', lists.length],
+          ['Games', countGames(lists)],
+        ],
+        emoji: '♻️',
+      },
+      RESTORE_LOG_WAIT_MS,
+    );
     window.location.reload();
     return { ok: true, message: 'Server copy restored. Reloading.' };
   } catch (error) {
     console.error('[psnppp] could not restore the server copy:', error);
     const message = describeFailure(error, 'Could not restore the server copy');
     createTreeLog({ endpoint: config.endpoint, key: config.key, device: currentDevice() })(
-      'Server Copy Restore Failed', [['Error', message]], '❌'
+      'Server Copy Restore Failed',
+      [['Error', message]],
+      '❌',
     );
     return { ok: false, message };
   }
@@ -153,7 +164,7 @@ export async function openSettings({ chip = null } = {}) {
     const [backups, config, loadError] = await loadPanelData();
     const stats = await loadStats(window.localStorage, (key, fallback) => GM.getValue(key, fallback));
 
-    await new Promise(resolve => {
+    await new Promise((resolve) => {
       let settled = false;
       const finish = () => {
         if (settled) return;
@@ -188,7 +199,7 @@ export async function openSettings({ chip = null } = {}) {
             return { ok: false, message: describeFailure(error, 'Could not save your settings') };
           }
         },
-        onRestore: async id => {
+        onRestore: async (id) => {
           if (id === SERVER_COPY_ID) return restoreFromServer(config);
           try {
             // Read the chosen snapshot into memory BEFORE taking the next
@@ -214,10 +225,17 @@ export async function openSettings({ chip = null } = {}) {
             // A restore rewrites the only copy of the lists on this device, and
             // it used to do so in silence. Awaited, bounded: the reload below
             // would cancel a fire-and-forget post before it left the page.
-            await sendTreeWithin({
-              endpoint: config.endpoint, key: config.key, device: currentDevice(),
-              title: 'Backup Restored', items: restoreLogRows(id, restored), emoji: '♻️'
-            }, RESTORE_LOG_WAIT_MS);
+            await sendTreeWithin(
+              {
+                endpoint: config.endpoint,
+                key: config.key,
+                device: currentDevice(),
+                title: 'Backup Restored',
+                items: restoreLogRows(id, restored),
+                emoji: '♻️',
+              },
+              RESTORE_LOG_WAIT_MS,
+            );
             window.location.reload();
             return { ok: true, message: 'Backup restored. Reloading.' };
           } catch (error) {
@@ -225,12 +243,17 @@ export async function openSettings({ chip = null } = {}) {
             const message = describeFailure(error, 'Could not restore that backup');
             // Fire-and-forget is fine here: nothing reloads after a failure.
             createTreeLog({ endpoint: config.endpoint, key: config.key, device: currentDevice() })(
-              'Backup Restore Failed', [['Backup', id], ['Error', message]], '❌'
+              'Backup Restore Failed',
+              [
+                ['Backup', id],
+                ['Error', message],
+              ],
+              '❌',
             );
             return { ok: false, message };
           }
         },
-        onClose: finish
+        onClose: finish,
       });
 
       activePanel = panel;
@@ -271,26 +294,18 @@ export async function openSettings({ chip = null } = {}) {
  * credentials is a plausible fix for exactly that.
  */
 async function loadPanelData() {
-  const [backups, config] = await Promise.allSettled([
-    listBackups(), loadConfig()
-  ]);
+  const [backups, config] = await Promise.allSettled([listBackups(), loadConfig()]);
   const failures = [backups, config]
-    .filter(result => result.status === 'rejected')
-    .map(result => describeFailure(result.reason, 'Could not read your saved settings'));
-  const settings = config.status === 'fulfilled'
-    ? config.value
-    : { endpoint: DEFAULT_ENDPOINT, key: '' };
+    .filter((result) => result.status === 'rejected')
+    .map((result) => describeFailure(result.reason, 'Could not read your saved settings'));
+  const settings = config.status === 'fulfilled' ? config.value : { endpoint: DEFAULT_ENDPOINT, key: '' };
 
   // The server's history is the only part of this that touches the network, so
   // it is fetched separately and its failure is reported IN PLACE rather than
   // as a panel-wide error. A sidecar that is down must not stop someone opening
   // the panel — the local snapshots and the settings form are exactly what they
   // would be reaching for.
-  return [
-    backups.status === 'fulfilled' ? backups.value : [],
-    settings,
-    failures[0] ?? ''
-  ];
+  return [backups.status === 'fulfilled' ? backups.value : [], settings, failures[0] ?? ''];
 }
 
 // =============================================================================
@@ -346,6 +361,6 @@ export async function loadStats(storage, getValue) {
     syncedAt: Number.isFinite(last.at) ? last.at : null,
     revision: Number.isFinite(last.revision) ? last.revision : null,
     lists: lists.length,
-    games: countGames(lists)
+    games: countGames(lists),
   };
 }

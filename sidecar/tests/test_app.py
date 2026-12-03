@@ -68,17 +68,14 @@ def test_put_with_stale_base_revision_conflicts(client):
 
 
 def test_put_with_current_base_revision_increments(client):
-    client.put(f"{BASE}/state", headers=AUTH,
-               json={"baseRevision": 0, "doc": {"version": 1, "lists": {}}})
-    res = client.put(f"{BASE}/state", headers=AUTH,
-                     json={"baseRevision": 1, "doc": {"version": 1, "lists": {"c": {}}}})
+    client.put(f"{BASE}/state", headers=AUTH, json={"baseRevision": 0, "doc": {"version": 1, "lists": {}}})
+    res = client.put(f"{BASE}/state", headers=AUTH, json={"baseRevision": 1, "doc": {"version": 1, "lists": {"c": {}}}})
     assert res.status_code == 200
     assert res.json()["revision"] == 2
 
 
 def test_put_rejects_unknown_doc_version(client):
-    res = client.put(f"{BASE}/state", headers=AUTH,
-                     json={"baseRevision": 0, "doc": {"version": 99, "lists": {}}})
+    res = client.put(f"{BASE}/state", headers=AUTH, json={"baseRevision": 0, "doc": {"version": 99, "lists": {}}})
     assert res.status_code == 422
 
 

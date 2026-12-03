@@ -18,8 +18,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dir = resolve(root, 'assets/icons');
-const names = readdirSync(dir).filter(name => name.endsWith('.png')).sort();
-const lines = names.map(name => {
+const names = readdirSync(dir)
+  .filter((name) => name.endsWith('.png'))
+  .sort();
+const lines = names.map((name) => {
   const data = readFileSync(resolve(dir, name)).toString('base64');
   return `  '${basename(name, '.png')}': 'data:image/png;base64,${data}'`;
 });

@@ -27,7 +27,7 @@ const BROWSERS = [
   ['Vivaldi/', 'Vivaldi'],
   ['Firefox/', 'Firefox'],
   ['Chrome/', 'Chrome'],
-  ['Safari/', 'Safari']
+  ['Safari/', 'Safari'],
 ];
 
 // Ordered for the same reason: an Android agent also says "Linux", an iPad on
@@ -40,7 +40,7 @@ const PLATFORMS = [
   ['CrOS', 'ChromeOS'],
   ['Mac OS X', 'macOS'],
   ['Macintosh', 'macOS'],
-  ['Linux', 'Linux']
+  ['Linux', 'Linux'],
 ];
 
 // =============================================================================

@@ -25,10 +25,10 @@ export function gmRequest(options) {
   return new Promise((resolve, reject) => {
     GM_xmlhttpRequest({
       ...options,
-      onload: response => resolve({ status: response.status, responseText: response.responseText }),
+      onload: (response) => resolve({ status: response.status, responseText: response.responseText }),
       onerror: () => reject(new Error('Network error')),
       ontimeout: () => reject(new Error('Request timed out')),
-      onabort: () => reject(new Error('Request aborted'))
+      onabort: () => reject(new Error('Request aborted')),
     });
   });
 }
@@ -64,9 +64,7 @@ function assertDocVersion(doc) {
  * duration — so re-adding a key here is a small change if a second document
  * ever comes back.
  */
-export function createSyncClient({
-  endpoint, key, request = gmRequest, timeoutMs = 15000
-}) {
+export function createSyncClient({ endpoint, key, request = gmRequest, timeoutMs = 15000 }) {
   const base = String(endpoint).replace(/\/+$/, '');
   const headers = { 'X-Sync-Key': key, 'Content-Type': 'application/json' };
   const url = `${base}/state`;
@@ -74,7 +72,10 @@ export function createSyncClient({
   return {
     async getState() {
       const response = await request({
-        method: 'GET', url, headers, timeout: timeoutMs
+        method: 'GET',
+        url,
+        headers,
+        timeout: timeoutMs,
       });
       if (response.status !== 200) {
         throw new Error(`Sync server returned ${response.status}`);
@@ -84,11 +85,13 @@ export function createSyncClient({
       return { revision: body.revision, updatedAt: body.updatedAt, doc: body.doc };
     },
 
-
     async putState(baseRevision, doc) {
       const response = await request({
-        method: 'PUT', url, headers, timeout: timeoutMs,
-        data: JSON.stringify({ baseRevision, doc })
+        method: 'PUT',
+        url,
+        headers,
+        timeout: timeoutMs,
+        data: JSON.stringify({ baseRevision, doc }),
       });
       if (response.status === 409) {
         const body = parseBody(response);
@@ -99,6 +102,6 @@ export function createSyncClient({
         throw new Error(`Sync server returned ${response.status}`);
       }
       return { ok: true, revision: parseBody(response).revision };
-    }
+    },
   };
 }

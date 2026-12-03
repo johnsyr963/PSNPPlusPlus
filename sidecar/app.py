@@ -72,6 +72,7 @@ from store import (
 # Setup
 # =============================================================================
 
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Startup: report the store's state and start the daily digest.
@@ -111,6 +112,7 @@ _recent_rejections: dict[tuple[str, str], float] = {}
 # =============================================================================
 # Auth And Lookups
 # =============================================================================
+
 
 def _sync_key() -> str:
     return os.environ.get("PSNP_SYNC_KEY", "")
@@ -206,12 +208,16 @@ def _on_startup() -> None:
     """The service's own first line, and the digest's clock."""
     try:
         snapshot = _store_snapshot()
-        TREE_LOG.log("Service Started", [
-            ("Revision", snapshot["revision"]),
-            ("Revisions Held", snapshot["history"]),
-            ("Database", digest.format_bytes(snapshot["db_bytes"])),
-            ("Logging", "on" if TREE_LOG.enabled else "off"),
-        ], "🚀")
+        TREE_LOG.log(
+            "Service Started",
+            [
+                ("Revision", snapshot["revision"]),
+                ("Revisions Held", snapshot["history"]),
+                ("Database", digest.format_bytes(snapshot["db_bytes"])),
+                ("Logging", "on" if TREE_LOG.enabled else "off"),
+            ],
+            "🚀",
+        )
     except Exception as error:
         print(f"[app] startup report failed: {error!r}", flush=True)
     if TREE_LOG.enabled:
@@ -221,6 +227,7 @@ def _on_startup() -> None:
 # =============================================================================
 # Request Logging
 # =============================================================================
+
 
 def _client_tag(request: Request) -> str:
     """A short, stable, non-reversible tag for the caller's address.
@@ -255,12 +262,16 @@ def _log_rejection(request: Request) -> None:
         reason = "no key sent"
     else:
         reason = "wrong key"
-    _log_safely("Auth Rejected", [
-        ("Path", path),
-        ("Method", request.method),
-        ("Client", tag),
-        ("Reason", reason),
-    ], "⚠️")
+    _log_safely(
+        "Auth Rejected",
+        [
+            ("Path", path),
+            ("Method", request.method),
+            ("Client", tag),
+            ("Reason", reason),
+        ],
+        "⚠️",
+    )
 
 
 @app.middleware("http")
@@ -276,23 +287,31 @@ async def observe_requests(request: Request, call_next):
     except Exception as error:
         COUNTERS.bump("errors")
         _note_failure(_client_tag(request), "Request Crashed")
-        _log_safely("Request Crashed", [
-            ("Path", request.url.path),
-            ("Method", request.method),
-            ("Error", type(error).__name__),
-            ("Detail", str(error)[:200]),
-        ], "💥")
+        _log_safely(
+            "Request Crashed",
+            [
+                ("Path", request.url.path),
+                ("Method", request.method),
+                ("Error", type(error).__name__),
+                ("Detail", str(error)[:200]),
+            ],
+            "💥",
+        )
         raise
     if response.status_code == 401:
         _log_rejection(request)
     elif response.status_code >= 500:
         COUNTERS.bump("errors")
         _note_failure(_client_tag(request), "Request Failed")
-        _log_safely("Request Failed", [
-            ("Path", request.url.path),
-            ("Method", request.method),
-            ("Status", response.status_code),
-        ], "❌")
+        _log_safely(
+            "Request Failed",
+            [
+                ("Path", request.url.path),
+                ("Method", request.method),
+                ("Status", response.status_code),
+            ],
+            "❌",
+        )
     return response
 
 
@@ -317,6 +336,7 @@ def _conflict(document: str, row: tuple[int, int, str] | None) -> JSONResponse:
 # =============================================================================
 # Models
 # =============================================================================
+
 
 class PutState(BaseModel):
     baseRevision: int
@@ -361,6 +381,7 @@ def _count_log_event(title: str, emoji: str, items: list[tuple[str, Any]]) -> No
 # =============================================================================
 # Routes
 # =============================================================================
+
 
 @app.post("/api/psnppp/log")
 def post_log(
@@ -493,9 +514,7 @@ def get_history(
     return {
         "document": document,
         "limit": limit,
-        "revisions": [
-            {"revision": r[0], "updatedAt": r[1], "size": r[2]} for r in rows
-        ],
+        "revisions": [{"revision": r[0], "updatedAt": r[1], "size": r[2]} for r in rows],
     }
 
 
@@ -511,8 +530,7 @@ def get_history_revision(
     conn = _connect()
     try:
         row = conn.execute(
-            "SELECT updated_at, doc FROM document_history "
-            "WHERE doc_key = ? AND revision = ?",
+            "SELECT updated_at, doc FROM document_history WHERE doc_key = ? AND revision = ?",
             (document, revision),
         ).fetchone()
     finally:
@@ -574,10 +592,7 @@ def restore_revision(
             conn.rollback()
             raise HTTPException(
                 status_code=404,
-                detail=(
-                    f"No revision {payload.revision} retained for "
-                    f"document {document!r}"
-                ),
+                detail=(f"No revision {payload.revision} retained for document {document!r}"),
             )
 
         doc_text = source[0]
@@ -588,9 +603,7 @@ def restore_revision(
             conn.rollback()
             raise HTTPException(
                 status_code=422,
-                detail=(
-                    f"Revision {payload.revision} holds an unsupported doc version"
-                ),
+                detail=(f"Revision {payload.revision} holds an unsupported doc version"),
             )
 
         new_revision = current_revision + 1
@@ -600,11 +613,15 @@ def restore_revision(
         conn.close()
 
     # A server-side restore rewrites what every device pulls next. Said so.
-    _log_safely("Revision Restored", [
-        ("Document", document),
-        ("From Revision", payload.revision),
-        ("New Revision", new_revision),
-    ], "♻️")
+    _log_safely(
+        "Revision Restored",
+        [
+            ("Document", document),
+            ("From Revision", payload.revision),
+            ("New Revision", new_revision),
+        ],
+        "♻️",
+    )
     return {
         "document": document,
         "revision": new_revision,

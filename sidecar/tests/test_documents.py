@@ -42,16 +42,16 @@ SCRATCH = "scratch"
 
 @pytest.fixture()
 def second_document(monkeypatch):
-    monkeypatch.setitem(
-        store.EMPTY_DOCUMENTS, SCRATCH, {"version": 1, "settings": {}}
-    )
+    monkeypatch.setitem(store.EMPTY_DOCUMENTS, SCRATCH, {"version": 1, "settings": {}})
     return SCRATCH
 
 
 def put(client, doc, base_revision, document=None):
     params = {} if document is None else {"document": document}
     return client.put(
-        f"{BASE}/state", headers=AUTH, params=params,
+        f"{BASE}/state",
+        headers=AUTH,
+        params=params,
         json={"baseRevision": base_revision, "doc": doc},
     )
 
@@ -70,7 +70,9 @@ def history(client, document=None, **params):
 def restore(client, base_revision, revision, document=None):
     params = {} if document is None else {"document": document}
     return client.post(
-        f"{BASE}/state/restore", headers=AUTH, params=params,
+        f"{BASE}/state/restore",
+        headers=AUTH,
+        params=params,
         json={"baseRevision": base_revision, "revision": revision},
     )
 
@@ -78,6 +80,7 @@ def restore(client, base_revision, revision, document=None):
 # --------------------------------------------------------------------------
 # The absent parameter still means `lists`
 # --------------------------------------------------------------------------
+
 
 def test_absent_document_parameter_is_the_lists_document(client):
     """The installed v1.5.0 client sends no parameter; it must hit `lists`."""
@@ -113,6 +116,7 @@ def test_the_documents_endpoint_names_the_keys_and_the_default(client):
 # --------------------------------------------------------------------------
 # Independent documents
 # --------------------------------------------------------------------------
+
 
 def test_two_documents_keep_independent_revisions(client, second_document):
     assert put(client, lists_doc(a={}), 0).json()["revision"] == 1
@@ -159,6 +163,7 @@ def test_the_empty_document_template_cannot_be_mutated_through_a_response(client
 # Per-document revision guard
 # --------------------------------------------------------------------------
 
+
 def test_a_stale_base_revision_conflicts_per_document(client, second_document):
     put(client, lists_doc(a={}), 0)
     put(client, lists_doc(b={}), 1)
@@ -174,7 +179,7 @@ def test_a_stale_base_revision_conflicts_per_document(client, second_document):
 
 def test_a_revision_valid_for_one_document_is_stale_for_another(client, second_document):
     put(client, lists_doc(a={}), 0)
-    put(client, lists_doc(b={}), 1)   # lists is at 2
+    put(client, lists_doc(b={}), 1)  # lists is at 2
 
     # settings is at 0, so baseRevision 2 must not be accepted there.
     res = put(client, settings_doc(theme="dark"), 2, document=SCRATCH)
@@ -200,25 +205,38 @@ def test_a_conflicting_put_writes_nothing_including_history(client):
 # Unknown document keys
 # --------------------------------------------------------------------------
 
+
 @pytest.mark.parametrize("unknown", ["nope", "list", "lists ", "LISTS", "", "../lists"])
 def test_an_unknown_document_key_is_rejected_on_every_route(client, unknown):
     params = {"document": unknown}
     assert client.get(f"{BASE}/state", headers=AUTH, params=params).status_code == 404
-    assert client.put(
-        f"{BASE}/state", headers=AUTH, params=params,
-        json={"baseRevision": 0, "doc": lists_doc()},
-    ).status_code == 404
+    assert (
+        client.put(
+            f"{BASE}/state",
+            headers=AUTH,
+            params=params,
+            json={"baseRevision": 0, "doc": lists_doc()},
+        ).status_code
+        == 404
+    )
     assert client.get(f"{BASE}/state/history", headers=AUTH, params=params).status_code == 404
     assert client.get(f"{BASE}/state/history/1", headers=AUTH, params=params).status_code == 404
-    assert client.post(
-        f"{BASE}/state/restore", headers=AUTH, params=params,
-        json={"baseRevision": 0, "revision": 1},
-    ).status_code == 404
+    assert (
+        client.post(
+            f"{BASE}/state/restore",
+            headers=AUTH,
+            params=params,
+            json={"baseRevision": 0, "revision": 1},
+        ).status_code
+        == 404
+    )
 
 
 def test_a_rejected_key_is_not_silently_created(client, db_path):
     res = client.put(
-        f"{BASE}/state", headers=AUTH, params={"document": "nope"},
+        f"{BASE}/state",
+        headers=AUTH,
+        params={"document": "nope"},
         json={"baseRevision": 0, "doc": lists_doc(a={})},
     )
     assert res.status_code == 404
@@ -246,14 +264,13 @@ def test_the_document_check_runs_after_auth(client):
     """
     for params in ({"document": "nope"}, {"document": "lists"}):
         assert client.get(f"{BASE}/state", params=params).status_code == 401
-        assert client.get(
-            f"{BASE}/state", headers={"X-Sync-Key": "wrong"}, params=params
-        ).status_code == 401
+        assert client.get(f"{BASE}/state", headers={"X-Sync-Key": "wrong"}, params=params).status_code == 401
 
 
 # --------------------------------------------------------------------------
 # History listing
 # --------------------------------------------------------------------------
+
 
 def test_history_lists_revision_timestamp_and_size_only(client):
     doc = lists_doc(a={"meta": {"name": "Wishlist"}})
@@ -294,8 +311,7 @@ def test_history_size_counts_bytes_not_characters(client, db_path):
     conn = sqlite3.connect(str(db_path))
     try:
         conn.execute(
-            "INSERT INTO document_history (doc_key, revision, updated_at, doc) "
-            "VALUES ('lists', 0, 1, ?)", (raw,)
+            "INSERT INTO document_history (doc_key, revision, updated_at, doc) VALUES ('lists', 0, 1, ?)", (raw,)
         )
         conn.commit()
     finally:
@@ -343,6 +359,7 @@ def test_history_of_an_unwritten_document_is_empty_not_an_error(client, second_d
 # History retention
 # --------------------------------------------------------------------------
 
+
 def test_history_is_capped_at_100_and_prunes_oldest_first(client):
     total = store.HISTORY_LIMIT + 5
     for rev in range(total):
@@ -364,9 +381,7 @@ def test_the_history_table_itself_stays_bounded(client, db_path):
 
     conn = sqlite3.connect(str(db_path))
     try:
-        count = conn.execute(
-            "SELECT COUNT(*) FROM document_history WHERE doc_key = 'lists'"
-        ).fetchone()[0]
+        count = conn.execute("SELECT COUNT(*) FROM document_history WHERE doc_key = 'lists'").fetchone()[0]
     finally:
         conn.close()
     assert count == store.HISTORY_LIMIT
@@ -378,9 +393,7 @@ def test_pruning_one_document_leaves_the_other_alone(client, second_document):
         put(client, lists_doc(**{f"k{rev}": {}}), rev)
 
     assert [e["revision"] for e in history(client, SCRATCH).json()["revisions"]] == [1]
-    assert client.get(
-        f"{BASE}/state/history/1", headers=AUTH, params={"document": SCRATCH}
-    ).status_code == 200
+    assert client.get(f"{BASE}/state/history/1", headers=AUTH, params={"document": SCRATCH}).status_code == 200
 
 
 def test_each_document_retains_its_own_full_window(client, second_document):
@@ -420,6 +433,7 @@ def test_the_current_revision_is_always_present_in_its_own_history(client):
 # Fetching one revision
 # --------------------------------------------------------------------------
 
+
 def test_one_past_revision_is_returned_in_full(client):
     first = lists_doc(a={"meta": {"name": "First"}})
     second = lists_doc(a={"meta": {"name": "Second"}})
@@ -442,14 +456,13 @@ def test_fetching_an_unretained_revision_is_a_404(client):
 
 def test_a_revision_of_the_wrong_document_is_a_404(client):
     put(client, lists_doc(a={}), 0)
-    assert client.get(
-        f"{BASE}/state/history/1", headers=AUTH, params={"document": SCRATCH}
-    ).status_code == 404
+    assert client.get(f"{BASE}/state/history/1", headers=AUTH, params={"document": SCRATCH}).status_code == 404
 
 
 # --------------------------------------------------------------------------
 # Restore
 # --------------------------------------------------------------------------
+
 
 def test_restore_makes_a_past_revision_current_as_a_new_revision(client):
     first = lists_doc(a={"meta": {"name": "First"}})
@@ -482,10 +495,10 @@ def test_restore_never_rewrites_history(client):
     # Every pre-existing entry survives, unchanged, and a new one is appended.
     assert after[1:] == before
     assert after[0]["revision"] == 3
-    assert client.get(f"{BASE}/state/history/1", headers=AUTH).json()["doc"] == \
-        lists_doc(a={"meta": {"name": "First"}})
-    assert client.get(f"{BASE}/state/history/2", headers=AUTH).json()["doc"] == \
-        lists_doc(a={"meta": {"name": "Second"}})
+    assert client.get(f"{BASE}/state/history/1", headers=AUTH).json()["doc"] == lists_doc(a={"meta": {"name": "First"}})
+    assert client.get(f"{BASE}/state/history/2", headers=AUTH).json()["doc"] == lists_doc(
+        a={"meta": {"name": "Second"}}
+    )
 
 
 def test_a_restore_is_itself_recorded_in_history(client):
@@ -519,12 +532,8 @@ def test_restore_copies_the_stored_document_text_verbatim(client, db_path):
 
     conn = sqlite3.connect(str(db_path))
     try:
-        original = conn.execute(
-            "SELECT doc FROM document_history WHERE doc_key='lists' AND revision=1"
-        ).fetchone()[0]
-        restored = conn.execute(
-            "SELECT doc FROM documents WHERE doc_key='lists'"
-        ).fetchone()[0]
+        original = conn.execute("SELECT doc FROM document_history WHERE doc_key='lists' AND revision=1").fetchone()[0]
+        restored = conn.execute("SELECT doc FROM documents WHERE doc_key='lists'").fetchone()[0]
     finally:
         conn.close()
     assert restored == original
@@ -601,8 +610,7 @@ def test_restore_rejects_a_revision_holding_an_unsupported_doc_version(client, d
     conn = sqlite3.connect(str(db_path))
     try:
         conn.execute(
-            "INSERT INTO document_history (doc_key, revision, updated_at, doc) "
-            "VALUES ('lists', 0, 1, ?)",
+            "INSERT INTO document_history (doc_key, revision, updated_at, doc) VALUES ('lists', 0, 1, ?)",
             (json.dumps({"version": 99, "lists": {}}, separators=(",", ":")),),
         )
         conn.commit()
@@ -630,9 +638,7 @@ NEW_ROUTES = [
 @pytest.mark.parametrize("method,path,body", NEW_ROUTES)
 def test_every_new_route_rejects_a_missing_or_wrong_key(client, method, path, body):
     assert client.request(method, path, json=body).status_code == 401
-    assert client.request(
-        method, path, headers={"X-Sync-Key": "nope"}, json=body
-    ).status_code == 401
+    assert client.request(method, path, headers={"X-Sync-Key": "nope"}, json=body).status_code == 401
 
 
 @pytest.mark.parametrize("method,path,body", NEW_ROUTES)
@@ -654,20 +660,30 @@ def test_an_unset_server_key_rejects_even_a_matching_empty_key(client, monkeypat
     """
     monkeypatch.setenv("PSNP_SYNC_KEY", "")
     for path in (
-        f"{BASE}/state", f"{BASE}/documents",
-        f"{BASE}/state/history", f"{BASE}/state/history/1",
+        f"{BASE}/state",
+        f"{BASE}/documents",
+        f"{BASE}/state/history",
+        f"{BASE}/state/history/1",
     ):
         res = client.get(path, headers={"X-Sync-Key": sent})
         assert res.status_code == 401, f"{path} with {sent!r} gave {res.status_code}"
 
-    assert client.put(
-        f"{BASE}/state", headers={"X-Sync-Key": sent},
-        json={"baseRevision": 0, "doc": lists_doc()},
-    ).status_code == 401
-    assert client.post(
-        f"{BASE}/state/restore", headers={"X-Sync-Key": sent},
-        json={"baseRevision": 0, "revision": 1},
-    ).status_code == 401
+    assert (
+        client.put(
+            f"{BASE}/state",
+            headers={"X-Sync-Key": sent},
+            json={"baseRevision": 0, "doc": lists_doc()},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.post(
+            f"{BASE}/state/restore",
+            headers={"X-Sync-Key": sent},
+            json={"baseRevision": 0, "revision": 1},
+        ).status_code
+        == 401
+    )
 
 
 def test_an_unset_server_key_locks_every_route(client, monkeypatch, second_document):
@@ -695,6 +711,7 @@ def test_a_rejected_version_writes_no_history(client):
 # Concurrency
 # --------------------------------------------------------------------------
 
+
 def test_concurrent_writers_on_one_document_produce_exactly_one_winner(client):
     """BEGIN IMMEDIATE must keep the read-compare-write indivisible.
 
@@ -712,9 +729,7 @@ def test_concurrent_writers_on_one_document_produce_exactly_one_winner(client):
     def writer(index):
         start.wait()
         try:
-            payload = app_module.PutState(
-                baseRevision=1, doc=lists_doc(**{f"w{index}": {}})
-            )
+            payload = app_module.PutState(baseRevision=1, doc=lists_doc(**{f"w{index}": {}}))
             outcome = app_module.put_state(payload, document="lists", x_sync_key=KEY)
             status = getattr(outcome, "status_code", 200)
         except BaseException as exc:  # noqa: BLE001 - recorded, then asserted on
@@ -749,9 +764,7 @@ def test_concurrent_writers_leave_history_consistent(client, db_path):
 
     def writer(index):
         start.wait()
-        payload = app_module.PutState(
-            baseRevision=revision, doc=lists_doc(**{f"c{index}": {}})
-        )
+        payload = app_module.PutState(baseRevision=revision, doc=lists_doc(**{f"c{index}": {}}))
         outcome = app_module.put_state(payload, document="lists", x_sync_key=KEY)
         if not hasattr(outcome, "status_code"):
             with guard:
@@ -767,12 +780,8 @@ def test_concurrent_writers_leave_history_consistent(client, db_path):
     assert len(accepted) == 1
     conn = sqlite3.connect(str(db_path))
     try:
-        count = conn.execute(
-            "SELECT COUNT(*) FROM document_history WHERE doc_key = 'lists'"
-        ).fetchone()[0]
-        newest = conn.execute(
-            "SELECT MAX(revision) FROM document_history WHERE doc_key = 'lists'"
-        ).fetchone()[0]
+        count = conn.execute("SELECT COUNT(*) FROM document_history WHERE doc_key = 'lists'").fetchone()[0]
+        newest = conn.execute("SELECT MAX(revision) FROM document_history WHERE doc_key = 'lists'").fetchone()[0]
     finally:
         conn.close()
     assert count == store.HISTORY_LIMIT

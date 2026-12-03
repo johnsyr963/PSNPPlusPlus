@@ -4,16 +4,22 @@ import { toDoc } from '../src/sync/doc.mjs';
 import { planAdoptions, applyAdoptions } from '../src/sync/adopt.mjs';
 
 const list = (id, name, games = []) => ({
-  id, name, tags: [], removeStartedGames: false, removeGames: false,
-  orderBy: 'custom', direction: 'ascending', note: '', timestamp: 100, games
+  id,
+  name,
+  tags: [],
+  removeStartedGames: false,
+  removeGames: false,
+  orderBy: 'custom',
+  direction: 'ascending',
+  note: '',
+  timestamp: 100,
+  games,
 });
 
 test('matches lists with the same name and different ids', () => {
   const local = toDoc([list('local-1', 'Wishlist')]);
   const remote = toDoc([list('remote-1', 'Wishlist')]);
-  assert.deepEqual(planAdoptions(local, remote), [
-    { localId: 'local-1', remoteId: 'remote-1', name: 'Wishlist' }
-  ]);
+  assert.deepEqual(planAdoptions(local, remote), [{ localId: 'local-1', remoteId: 'remote-1', name: 'Wishlist' }]);
 });
 
 test('ignores lists that already share an id', () => {
@@ -70,10 +76,7 @@ test('applyAdoptions output nodes are NOT the same references as input nodes', (
 test('applyAdoptions throws if a remoteId collides with an existing local id that is not being renamed', () => {
   const local = toDoc([list('remote-1', 'Backlog'), list('local-1', 'Wishlist')]);
   const adoptions = [{ localId: 'local-1', remoteId: 'remote-1', name: 'Wishlist' }];
-  assert.throws(
-    () => applyAdoptions(local, adoptions),
-    /Collision: remoteId "remote-1" already exists in local/
-  );
+  assert.throws(() => applyAdoptions(local, adoptions), /Collision: remoteId "remote-1" already exists in local/);
 });
 
 test('deleted lists are not adoption candidates', () => {
@@ -104,18 +107,20 @@ test('applyAdoptions preserves the document version field', () => {
 import { repointActiveList, ACTIVE_LIST_FIELD } from '../src/sync/adopt.mjs';
 import { SCRIPT_STATE_KEY } from '../src/constants/storage-keys.mjs';
 
-const stateStorage = initial => {
+const stateStorage = (initial) => {
   const store = { ...initial };
   return {
-    getItem: k => (k in store ? store[k] : null),
-    setItem: (k, v) => { store[k] = v; },
-    read: () => JSON.parse(store[SCRIPT_STATE_KEY])
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => {
+      store[k] = v;
+    },
+    read: () => JSON.parse(store[SCRIPT_STATE_KEY]),
   };
 };
 
 test('a bookmark naming a renamed list follows the rename', () => {
   const storage = stateStorage({
-    [SCRIPT_STATE_KEY]: JSON.stringify({ version: '11.16', [ACTIVE_LIST_FIELD]: 'local-1' })
+    [SCRIPT_STATE_KEY]: JSON.stringify({ version: '11.16', [ACTIVE_LIST_FIELD]: 'local-1' }),
   });
   assert.equal(repointActiveList(storage, [{ localId: 'local-1', remoteId: 'remote-1' }]), true);
   assert.equal(storage.read()[ACTIVE_LIST_FIELD], 'remote-1');
@@ -126,7 +131,7 @@ test('a bookmark to a list we did NOT rename is left alone', () => {
   // A list the user genuinely deleted has a legitimately dead bookmark.
   // Choosing a new active list for them is not ours to decide.
   const storage = stateStorage({
-    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'something-else' })
+    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'something-else' }),
   });
   assert.equal(repointActiveList(storage, [{ localId: 'local-1', remoteId: 'remote-1' }]), false);
   assert.equal(storage.read()[ACTIVE_LIST_FIELD], 'something-else');
@@ -136,13 +141,24 @@ test('no adoptions, no bookmark, or unreadable state all no-op instead of throwi
   const ok = stateStorage({ [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'local-1' }) });
   assert.equal(repointActiveList(ok, []), false);
   assert.equal(repointActiveList(stateStorage({}), [{ localId: 'a', remoteId: 'b' }]), false);
-  assert.equal(repointActiveList(stateStorage({ [SCRIPT_STATE_KEY]: 'not json' }),
-    [{ localId: 'a', remoteId: 'b' }]), false);
-  assert.equal(repointActiveList(stateStorage({ [SCRIPT_STATE_KEY]: '[]' }),
-    [{ localId: 'a', remoteId: 'b' }]), false);
-  assert.equal(repointActiveList({
-    getItem: () => { throw new Error('storage denied'); }, setItem: () => {}
-  }, [{ localId: 'a', remoteId: 'b' }]), false, 'a courtesy repair must never fail a sync');
+  assert.equal(
+    repointActiveList(stateStorage({ [SCRIPT_STATE_KEY]: 'not json' }), [{ localId: 'a', remoteId: 'b' }]),
+    false,
+  );
+  assert.equal(repointActiveList(stateStorage({ [SCRIPT_STATE_KEY]: '[]' }), [{ localId: 'a', remoteId: 'b' }]), false);
+  assert.equal(
+    repointActiveList(
+      {
+        getItem: () => {
+          throw new Error('storage denied');
+        },
+        setItem: () => {},
+      },
+      [{ localId: 'a', remoteId: 'b' }],
+    ),
+    false,
+    'a courtesy repair must never fail a sync',
+  );
 });
 
 import { reconcileActiveList } from '../src/sync/adopt.mjs';
@@ -151,12 +167,9 @@ test('a write of ours that deletes the bookmarked list moves the bookmark on', (
   // The "buttons keep disappearing" mechanism: another device deletes the list,
   // our merge removes it here, and PSNP+ silently stops rendering the button.
   const storage = stateStorage({
-    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'gone' })
+    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'gone' }),
   });
-  assert.deepEqual(
-    reconcileActiveList(storage, ['gone', 'kept'], ['kept']),
-    { from: 'gone', to: 'kept' }
-  );
+  assert.deepEqual(reconcileActiveList(storage, ['gone', 'kept'], ['kept']), { from: 'gone', to: 'kept' });
   assert.equal(storage.read()[ACTIVE_LIST_FIELD], 'kept');
 });
 
@@ -164,7 +177,7 @@ test('a bookmark that was ALREADY dangling before our write is left alone', () =
   // Not our doing, and possibly the user's own deliberate state. Choosing a
   // different active list for them is not ours to decide.
   const storage = stateStorage({
-    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'stale' })
+    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'stale' }),
   });
   assert.equal(reconcileActiveList(storage, ['a'], ['a']), null);
   assert.equal(storage.read()[ACTIVE_LIST_FIELD], 'stale');
@@ -172,7 +185,7 @@ test('a bookmark that was ALREADY dangling before our write is left alone', () =
 
 test('a still-valid bookmark is never touched', () => {
   const storage = stateStorage({
-    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'a' })
+    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'a' }),
   });
   assert.equal(reconcileActiveList(storage, ['a', 'b'], ['a']), null);
   assert.equal(storage.read()[ACTIVE_LIST_FIELD], 'a');
@@ -180,15 +193,25 @@ test('a still-valid bookmark is never touched', () => {
 
 test('deleting the last list leaves the bookmark rather than inventing a target', () => {
   const storage = stateStorage({
-    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'only' })
+    [SCRIPT_STATE_KEY]: JSON.stringify({ [ACTIVE_LIST_FIELD]: 'only' }),
   });
   assert.equal(reconcileActiveList(storage, ['only'], []), null);
   assert.equal(storage.read()[ACTIVE_LIST_FIELD], 'only');
 });
 
 test('reconcile never throws, whatever storage does', () => {
-  assert.equal(reconcileActiveList({
-    getItem: () => { throw new Error('denied'); }, setItem: () => {}
-  }, ['a'], []), null);
+  assert.equal(
+    reconcileActiveList(
+      {
+        getItem: () => {
+          throw new Error('denied');
+        },
+        setItem: () => {},
+      },
+      ['a'],
+      [],
+    ),
+    null,
+  );
   assert.equal(reconcileActiveList(stateStorage({ [SCRIPT_STATE_KEY]: 'not json' }), ['a'], []), null);
 });

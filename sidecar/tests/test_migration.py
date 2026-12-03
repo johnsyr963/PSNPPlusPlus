@@ -42,8 +42,7 @@ LEGACY_DOC_TEXT = (
 )
 
 
-def build_legacy_db(path, revision=LEGACY_REVISION, updated_at=LEGACY_UPDATED_AT,
-                    doc_text=LEGACY_DOC_TEXT):
+def build_legacy_db(path, revision=LEGACY_REVISION, updated_at=LEGACY_UPDATED_AT, doc_text=LEGACY_DOC_TEXT):
     """Create a database in the OLD schema, with one row, and nothing else."""
     conn = sqlite3.connect(str(path))
     try:
@@ -147,7 +146,8 @@ def test_a_later_cold_start_never_rolls_back_newer_writes(client, db_path):
     build_legacy_db(db_path)
     doc = {"version": 1, "lists": {"7": {"meta": {"name": "Renamed"}}}}
     res = client.put(
-        f"{BASE}/state", headers=AUTH,
+        f"{BASE}/state",
+        headers=AUTH,
         json={"baseRevision": LEGACY_REVISION, "doc": doc},
     )
     assert res.status_code == 200
@@ -169,7 +169,8 @@ def test_migrated_document_continues_from_its_legacy_revision(client, db_path):
     build_legacy_db(db_path)
 
     stale = client.put(
-        f"{BASE}/state", headers=AUTH,
+        f"{BASE}/state",
+        headers=AUTH,
         json={"baseRevision": 40, "doc": {"version": 1, "lists": {}}},
     )
     assert stale.status_code == 409
@@ -177,7 +178,8 @@ def test_migrated_document_continues_from_its_legacy_revision(client, db_path):
     assert stale.json()["doc"] == json.loads(LEGACY_DOC_TEXT)
 
     ok = client.put(
-        f"{BASE}/state", headers=AUTH,
+        f"{BASE}/state",
+        headers=AUTH,
         json={"baseRevision": LEGACY_REVISION, "doc": {"version": 1, "lists": {}}},
     )
     assert ok.status_code == 200
@@ -201,7 +203,8 @@ def test_legacy_table_is_retained_as_a_rollback_copy(client, db_path):
 def test_writes_after_migration_do_not_touch_the_legacy_table(client, db_path):
     build_legacy_db(db_path)
     client.put(
-        f"{BASE}/state", headers=AUTH,
+        f"{BASE}/state",
+        headers=AUTH,
         json={"baseRevision": LEGACY_REVISION, "doc": {"version": 1, "lists": {}}},
     )
     assert read_sql(db_path, "SELECT revision FROM state") == [(LEGACY_REVISION,)]
@@ -268,17 +271,13 @@ def test_concurrent_cold_start_over_a_legacy_database_does_not_race(db_path):
         thread.join()
 
     assert errors == [], f"cold-start race: {errors!r}"
-    assert read_sql(
-        db_path, "SELECT revision, updated_at, doc FROM documents"
-    ) == [(LEGACY_REVISION, LEGACY_UPDATED_AT, LEGACY_DOC_TEXT)]
-    assert read_sql(
-        db_path, "SELECT COUNT(*) FROM document_history WHERE doc_key = 'lists'"
-    ) == [(1,)]
+    assert read_sql(db_path, "SELECT revision, updated_at, doc FROM documents") == [
+        (LEGACY_REVISION, LEGACY_UPDATED_AT, LEGACY_DOC_TEXT)
+    ]
+    assert read_sql(db_path, "SELECT COUNT(*) FROM document_history WHERE doc_key = 'lists'") == [(1,)]
 
 
-def test_cold_start_setup_runs_once_and_is_never_entered_concurrently(
-    db_path, monkeypatch
-):
+def test_cold_start_setup_runs_once_and_is_never_entered_concurrently(db_path, monkeypatch):
     """The schema lock's actual property, measured rather than inferred.
 
     Reproducing the SYMPTOM (`sqlite3.OperationalError: database is locked`) is
@@ -337,9 +336,7 @@ def test_cold_start_setup_runs_once_and_is_never_entered_concurrently(
     assert state["calls"] == 1, f"cold-start region ran {state['calls']} times"
 
 
-def test_no_request_can_observe_the_database_before_the_migration_completes(
-    client, db_path, monkeypatch
-):
+def test_no_request_can_observe_the_database_before_the_migration_completes(client, db_path, monkeypatch):
     """The migration must finish before ANY request can read the store.
 
     This is the property that protects the owner's data on the very first start
@@ -387,7 +384,6 @@ def test_no_request_can_observe_the_database_before_the_migration_completes(
 
     assert errors == [], f"cold start raised: {errors!r}"
     assert body["revision"] == LEGACY_REVISION, (
-        "a request observed the store before the migration completed: "
-        f"{body['revision']}"
+        f"a request observed the store before the migration completed: {body['revision']}"
     )
     assert body["doc"] == json.loads(LEGACY_DOC_TEXT)

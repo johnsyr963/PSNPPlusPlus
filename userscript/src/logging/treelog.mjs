@@ -52,9 +52,7 @@ const REQUEST_TIMEOUT_MS = 10000;
  * tree's rows carries meaning (what identifies the event comes first), and
  * object key order is not a thing to rely on across engines.
  */
-export async function sendTree({
-  endpoint, key, title, items = [], emoji = '📦', device = '', request = gmRequest
-}) {
+export async function sendTree({ endpoint, key, title, items = [], emoji = '📦', device = '', request = gmRequest }) {
   if (!endpoint || !key || !title) return false;
   // The device leads every tree it is known for: on a two-device sync, which
   // device did this is the first question a reader asks of any line.
@@ -72,9 +70,9 @@ export async function sendTree({
         emoji: String(emoji),
         // Values are stringified HERE rather than server-side so a value that
         // cannot serialise costs one row, not the whole tree.
-        items: rows.map(([k, v]) => [String(k), safeValue(v)])
+        items: rows.map(([k, v]) => [String(k), safeValue(v)]),
       }),
-      timeout: REQUEST_TIMEOUT_MS
+      timeout: REQUEST_TIMEOUT_MS,
     });
     return response?.status >= 200 && response?.status < 300;
   } catch {
@@ -106,12 +104,12 @@ function safeValue(value) {
  * Resolves to whether the line was sent within the bound. Never rejects.
  */
 export function sendTreeWithin(args, maxWaitMs) {
-  return new Promise(resolve => {
+  return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(false), maxWaitMs);
     // Node keeps a process alive for a pending timer; a browser has no such
     // notion and no unref, hence the optional call.
     timer.unref?.();
-    sendTree(args).then(sent => {
+    sendTree(args).then((sent) => {
       clearTimeout(timer);
       resolve(sent);
     });
