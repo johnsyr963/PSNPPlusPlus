@@ -48,12 +48,11 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, Header, HTTPException, Query, Request
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 
 import alarm
 import digest
 import treelog
+from schemas import LogTree, PutState, RestoreState, conflict_response
 from store import (
     DEFAULT_DOCUMENT,
     DOC_VERSION,
@@ -63,7 +62,6 @@ from store import (
     _connect,
     _current_row,
     _db_path,
-    _empty_doc,
     _read_document,
 )
 
@@ -315,53 +313,6 @@ async def observe_requests(request: Request, call_next):
     return response
 
 
-def _conflict(document: str, row: tuple[int, int, str] | None) -> JSONResponse:
-    """The 409 body: this document's current revision, timestamp and document.
-
-    Shape is unchanged from the single-document API (`revision`, `updatedAt`,
-    `doc`) so the already-installed client keeps parsing it; `document` is
-    added alongside, which that client ignores.
-    """
-    return JSONResponse(
-        status_code=409,
-        content={
-            "document": document,
-            "revision": row[0] if row else 0,
-            "updatedAt": row[1] if row else 0,
-            "doc": json.loads(row[2]) if row else _empty_doc(document),
-        },
-    )
-
-
-# =============================================================================
-# Models
-# =============================================================================
-
-
-class PutState(BaseModel):
-    baseRevision: int
-    doc: dict[str, Any]
-
-
-class RestoreState(BaseModel):
-    baseRevision: int
-    revision: int
-
-
-class LogTree(BaseModel):
-    """One structured event from the browser.
-
-    `items` is a list of [key, value] pairs rather than an object because the
-    ORDER of a tree's rows is part of its meaning — the identifying rows come
-    first — and JSON object key order is not something to rely on across
-    engines.
-    """
-
-    title: str
-    items: list[list[Any]] = []
-    emoji: str = "📦"
-
-
 def _count_log_event(title: str, emoji: str, items: list[tuple[str, Any]]) -> None:
     """Feed the digest from one browser tree: its fault glyph, and the device that sent it.
 
@@ -464,7 +415,7 @@ def put_state(
         if payload.baseRevision != current_revision:
             conn.rollback()
             COUNTERS.bump("conflicts")
-            return _conflict(document, row)
+            return conflict_response(document, row)
 
         new_revision = current_revision + 1
         _commit_revision(
@@ -582,7 +533,7 @@ def restore_revision(
 
         if payload.baseRevision != current_revision:
             conn.rollback()
-            return _conflict(document, row)
+            return conflict_response(document, row)
 
         source = conn.execute(
             "SELECT doc FROM document_history WHERE doc_key = ? AND revision = ?",
